@@ -1,0 +1,21 @@
+# The local report embeds personal usage.
+/index.html
+/personal.json
+*.csv
+!/test/sample.csv
+/.local/
+/node_modules/
+/share/
+/.tear-failures/
+/dist/
+/.cloudflare/
+.DS_Store
+.env
+.env.*
+*.jsonl
+*.sqlite*
+*.db
+*.log
+*.html
+!/src/page.html
+!/src/site.html

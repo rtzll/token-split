@@ -1,0 +1,25 @@
+{
+  "name": "token-split",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "effect": "4.2.2"
+  },
+  "devDependencies": {
+    "@anomaly/tear": "0.4.0",
+    "@types/bun": "1.5.0",
+    "cf": "1.2.0",
+    "typescript": "7.1.2"
+  },
+  "description": "Explore coding agent token usage by month, model and provider.",
+  "license": "MIT",
+  "homepage": "https://token-split.christianrotzoll.com",
+  "repository": "github:rtzll/token-split",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "check": "tsc --noEmit && PBT_SEED=23 bun test && bun run --bun tear test test/*.tear.ts --seed 23 --runs 100",
+    "build": "bun run build.ts share && bun run build.ts site && bun run verify.ts",
+    "deploy": "bun run verify.ts && cf deploy dist",
+    "cf": "cf"
+  }
+}

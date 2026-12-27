@@ -1,0 +1,29 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run check
+      - run: bun run build
+      - name: Check that the release excludes local data
+        run: |
+          test "$(git ls-files '*.csv')" = "test/sample.csv"
+          test "$(git ls-files '*.html' | xargs)" = "src/page.html src/site.html"
+          test -z "$(git ls-files 'personal.json' '.local/*' '*.jsonl' '*.db' '*.sqlite*' '.env*' 'dist/*' 'share/*')"
+          git diff --exit-code
