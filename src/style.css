@@ -29,11 +29,12 @@ main { width:100%; min-height:100svh }
   gap:14px; aspect-ratio:552/300; min-height:128px; color:var(--quiet); text-align:center;
   font-size:.92rem;
 }
-.loading-chart { margin:68px 0 106px }
+.loading-chart { margin:112px 0 62px }
 .loading-chart img { margin:4px 0 }
 .empty-chart { background:var(--well); border-radius:16px; padding:12px; gap:4px }
 .empty-chart button { color:var(--accent); font-weight:550; padding:12px }
 /*standalone-start*/
+html { scrollbar-gutter:stable }
 body { background:var(--canvas) }
 main { padding:max(16px,calc(50svh - 341px)) 12px 32px }
 .card, #panel { padding:2rem; background:var(--paper); border-radius:32px; box-shadow:0 1px 3px #00000008 }
@@ -55,6 +56,7 @@ h1 { font-size:1.4rem; letter-spacing:-.035em; font-weight:550; white-space:nowr
 .picker:after,#ranking i { width:6px; height:6px; border-right:1.6px solid currentColor; border-bottom:1.6px solid currentColor; transform:rotate(45deg); content:""; pointer-events:none }
 .picker:after { position:absolute; top:calc(50% - 5px); right:5px }
 .picker select { appearance:none; padding:5px 21px 5px 3px; font-size:inherit; width:auto; min-width:0; field-sizing:content }
+#metric { field-sizing:fixed }
 option { color:var(--ink); background:var(--paper) }
 .toggle {
   display:grid; grid-template-columns:1fr 1.16fr; position:relative;
@@ -71,11 +73,12 @@ option { color:var(--ink); background:var(--paper) }
 .toggle button { color:var(--quiet); position:relative; padding:0 1rem; height:2.15rem; font-size:.98rem; font-weight:500 }
 .toggle button[aria-pressed=true],.toggle button:hover { color:var(--ink) }
 .readout { align-items:flex-end; margin:.65rem 0 1.5rem; gap:.3rem }
+.readout>div { flex:1; min-width:0 }
 .amount { gap:.85rem }
-#value { font-size:2.9rem; line-height:1.15; font-weight:550; letter-spacing:-.045em }
-#badge { background:var(--well); border-radius:99px; padding:.38rem .68rem; font-size:1rem; font-weight:500 }
+#value { font-size:2.9rem; line-height:1.15; font-weight:550; letter-spacing:-.045em; min-width:5.4ch }
+#badge { background:var(--well); border-radius:99px; padding:.38rem .68rem; font-size:1rem; font-weight:500; min-width:4.6em; text-align:center }
 #caption { font-size:1.04rem; color:var(--quiet); margin:.28rem 0 0 }
-#unit { color:var(--quiet); font-size:.82rem; padding-bottom:1px; white-space:nowrap }
+#unit { color:var(--quiet); font-size:.82rem; padding-bottom:1px; white-space:nowrap; min-width:17.5ch; text-align:right }
 .graph,.plot { position:relative }
 canvas { display:block; width:100%; aspect-ratio:552/300 }
 #bars { position:absolute; inset:0; display:flex }
@@ -89,15 +92,15 @@ canvas { display:block; width:100%; aspect-ratio:552/300 }
 #bars button,#legend button { transition:opacity .15s ease }
 #legend { margin-top:1rem; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr) }
 #legend button { min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:.91rem; padding:4px 0; color:var(--quiet) }
-#legend button span { display:inline-flex; align-items:center; gap:5px }
-#legend small { color:var(--ink); font-size:.93em; font-weight:550 }
+#legend button span { display:flex; width:100%; align-items:center; justify-content:center; gap:5px }
+#legend small { color:var(--ink); font-size:.93em; font-weight:550; width:100%; text-align:center }
 .dot { height:10px; width:10px; border-radius:50%; flex:none; background:var(--color) }
 #model-key {
   position:absolute; top:0; right:0; pointer-events:none; padding:8px 12px;
   background:var(--paper); border:1px solid var(--line); border-radius:12px;
   box-shadow:0 3px 12px #00000009; font-size:12px;
 }
-#model-key.below { position:static; margin-top:12px }
+#model-key.below { top:calc(100% + 12px); left:0; right:0; z-index:2; box-shadow:0 8px 24px #00000018 }
 .key-row {
   display:grid; grid-template-columns:minmax(0,1fr) 54px 43px;
   align-items:center; gap:6px; height:17px; text-align:right;
@@ -123,16 +126,17 @@ canvas { display:block; width:100%; aspect-ratio:552/300 }
 .switch input:before { content:""; margin:2px; background:#fff; border-radius:50%; width:12px; height:12px; display:block; transition:transform .16s ease }
 .switch input:checked:before { transform:translateX(11px) }
 #panel { margin-top:5px }
+.panel-top { min-height:28px }
 h2 { font-size:1.15rem; letter-spacing:-.025em; font-weight:580 }
 #clear,#exact,.note { font-size:.84rem; color:var(--quiet) }
 #clear { color:var(--accent); padding:4px; white-space:nowrap }
 #exact { margin:5px 0 14px; scroll-margin-bottom:148px }
-#list { display:grid; grid-template-columns:max-content minmax(0,1.3fr) minmax(20px,1fr) max-content max-content; column-gap:12px }
+#list { display:grid; font-size:.84rem; grid-template-columns:minmax(2.2ch,max-content) minmax(0,1.3fr) minmax(20px,1fr) minmax(12.6ch,max-content) minmax(5.2ch,max-content); column-gap:12px }
 .ranking-row .dot { width:8px; height:8px }
 .ranking-row {
   display:grid; grid-column:1/-1; grid-template-columns:subgrid;
   align-items:center; text-align:right; min-height:35px;
-  border-top:1px solid var(--line); font-size:.84rem; padding:6px 0;
+  border-top:1px solid var(--line); padding:6px 0;
 }
 .ranking-row .name { text-align:left; overflow-wrap:anywhere; display:flex; align-items:center; gap:7px }
 .ranking-row:first-child,.ranking-row>:first-child,.ranking-row>:last-child { color:var(--quiet); font-size:.78rem }
@@ -154,8 +158,9 @@ h2 { font-size:1.15rem; letter-spacing:-.025em; font-weight:580 }
   #caption { font-size:.92rem }
   #legend button { font-size:.82rem }
   #legend { margin-top:.85rem }
-  #list { grid-template-columns:max-content minmax(0,1.45fr) minmax(20px,.7fr) max-content max-content; column-gap:9px }
-  .ranking-row { font-size:.75rem }
+  .loading-chart { margin:94px 0 58px }
+  #exact { min-height:2lh }
+  #list { font-size:.75rem; grid-template-columns:minmax(2.2ch,max-content) minmax(0,1.45fr) minmax(20px,.7fr) minmax(12.6ch,max-content) minmax(5.2ch,max-content); column-gap:9px }
   .ranking-row:first-child,.ranking-row>:first-child,.ranking-row>:last-child { font-size:.7rem }
 }
 @media(max-width:480px) {
@@ -164,18 +169,18 @@ h2 { font-size:1.15rem; letter-spacing:-.025em; font-weight:580 }
   .toggle button { font-size:.82rem; height:1.9rem; padding:0 .66rem }
   .heading .picker { position:absolute; right:1.1rem; top:4rem }
   .amount { gap:.45rem }
-  #badge { font-size:.8rem; padding:4px 7px }
+  #badge { font-size:.8rem; padding:4px 7px; min-width:4.5em }
   #value { font-size:2.3rem }
   #caption { font-size:.82rem; padding-right:105px }
   #unit { font-size:.69rem }
   .dot { width:8px; height:8px }
+  #legend { min-height:50px; align-items:center }
   #legend button { font-size:.74rem; gap:4px }
   #legend:has(button:nth-child(5)) button span { flex-direction:column; gap:4px }
   .controls { font-size:.76rem; padding-inline:4px }
   .controls .picker { font-size:inherit }
   .filters { gap:10px }
-  #list { grid-template-columns:max-content minmax(0,1fr) max-content max-content; column-gap:8px }
-  .ranking-row { font-size:.72rem }
+  #list { font-size:.72rem; grid-template-columns:minmax(2.2ch,max-content) minmax(0,1fr) minmax(12.6ch,max-content) minmax(5.2ch,max-content); column-gap:8px }
   .ranking-row>:nth-child(3){display:none}
 }
 @media(max-width:365px) {
@@ -219,10 +224,10 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 .manual-copy { margin-top:10px; background:var(--paper); border-radius:18px; padding:16px }
 .manual-copy .panel-top { gap:12px; line-height:1.45; margin-bottom:10px }
 .prompt { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all }
-#import { font-weight:550; color:var(--accent); padding:7px 0; min-width:5.5em; text-align:right }
-#reset ~ #import { min-width:6.25em }
+#import { font-weight:550; color:var(--accent); padding:7px 0; min-width:6.6em; text-align:right }
 #import-panel { margin-top:10px; background:var(--paper); border-radius:22px; padding:22px 24px }
 #import-panel p { margin:8px 0 12px; line-height:1.45; color:var(--quiet) }
+#import-panel form p { min-height:2lh }
 #import-panel textarea,.prompt {
   display:block; width:100%; padding:11px 12px; font:13px/1.5 ui-monospace,monospace;
   color:var(--ink); background:var(--well); border:1px solid var(--line); border-radius:10px;
@@ -240,19 +245,21 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 #import-panel [role=alert] { color:light-dark(#a2291b,#ffa596) }
 @media(max-width:540px) {
   .source-bar { font-size:.78rem; padding:0 4px; gap:4px 12px }
+  .boot .stage { padding-top:43px }
 }
 @media(max-width:480px) {
   footer { font-size:.76rem; padding:4px; gap:8px; flex-wrap:nowrap }
   .source-bar:has(#reset) span { flex-basis:100% }
   #reset { margin-left:auto }
   #import-panel { padding:16px }
-  #import-panel form p { min-height:2lh }
+  #import-panel form p { min-height:3lh }
   .boot h1 { line-height:38px }
-  .loading-chart { margin:48px 0 104px }
+  .loading-chart { margin:89px 0 64px }
 }
 @media(pointer:coarse) {
   .source-bar button,#ranking,.switch,.filters select,#year,#clear,.manual-copy button,
   #import-panel button,.file-button,#import-panel summary { min-height:44px }
+  .panel-top { min-height:44px }
   .toggle button { height:40px }
   .importer { margin-bottom:6px }
   .boot .stage { padding-top:50px }
@@ -269,12 +276,14 @@ footer a:hover { color:var(--accent); text-decoration:underline }
   #import-panel button,.file-button { padding-inline:10px }
   #value { font-size:clamp(1.48rem,8vw,1.8rem) }
   .source-bar { gap:2px 8px }
+  #legend { min-height:86px; align-content:center }
   #legend:has(button:nth-child(5)) { display:flex; justify-content:center; flex-wrap:wrap; row-gap:6px }
   #legend:has(button:nth-child(5)) button { flex:0 0 33.333%; font-size:.75rem }
   #legend:has(button:nth-child(5)) button span { flex-direction:row }
   .readout { display:block }
   #caption { padding:0 }
-  #unit { position:static; display:block; margin-top:3px }
+  #unit { position:static; display:block; margin-top:3px; min-width:0; text-align:left }
+  .loading-chart { margin:96px 0 100px }
 }
 @media(max-width:319px) {
   .source-bar span { flex-basis:100% }
