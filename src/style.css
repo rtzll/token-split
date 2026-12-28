@@ -216,16 +216,15 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 .source-bar { display:flex; align-items:center; gap:4px 18px; flex-wrap:wrap; padding:0 10px; color:var(--quiet) }
 .source-bar span { margin-right:auto }
 #copy-prompt { display:inline-flex; align-items:center; gap:7px; padding:8px 0; min-width:8.1em; color:var(--ink); font-weight:500 }
-#copy-prompt:hover,.manual-copy button { color:var(--accent) }
+#copy-prompt:hover { color:var(--accent) }
 #copy-prompt i { position:relative; width:13px; height:14px }
 #copy-prompt i:after,#copy-prompt i:before { content:""; position:absolute; border:1.4px solid currentColor; border-radius:2.5px }
 #copy-prompt i:before { inset:0 3px 3px 0; clip-path:polygon(0 0,100% 0,100% 20%,20% 20%,20% 100%,0 100%) }
 #copy-prompt i:after { inset:3px 0 0 3px }
-#copy-prompt.copied { color:light-dark(#087856,#50d4a9) }
-#copy-prompt.copied i:before { display:none }
+#copy-prompt.copied i { color:light-dark(#087856,#50d4a9) }
+#copy-prompt:is(.copied,.failed) i:before { display:none }
 #copy-prompt.copied i:after { inset:1px 3px 2px 4px; border-width:0 2px 2px 0; border-radius:0; transform:rotate(45deg) }
-.manual-copy { margin-top:10px; background:var(--paper); border-radius:18px; padding:16px }
-.manual-copy .panel-top { gap:12px; line-height:1.45; margin-bottom:10px }
+#copy-prompt.failed i:after { content:"!"; inset:0; color:light-dark(#a2291b,#ffa596); font:700 12px/12px system-ui; border-radius:50% }
 .prompt { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all }
 #import { font-weight:550; color:var(--accent); padding:7px 0; min-width:6.6em; text-align:right }
 #import-panel { margin-top:10px; background:var(--paper); border-radius:22px; padding:22px 24px }
@@ -258,7 +257,7 @@ footer a:hover { color:var(--accent); text-decoration:underline }
   .loading-chart { margin:89px 0 64px }
 }
 @media(pointer:coarse) {
-  .source-bar button,#ranking,.switch,.filters select,#year,#clear,.manual-copy button,
+  .source-bar button,#ranking,.switch,.filters select,#year,#clear,
   #import-panel button,.file-button,#import-panel summary { min-height:44px }
   .panel-top { min-height:44px }
   .toggle button { height:40px }

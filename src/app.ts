@@ -9,7 +9,7 @@ const Model = Schema.Struct({
   report: Report,
   version: Schema.Int,
   open: Schema.Boolean,
-  copy: Schema.Literals(["idle", "copied", "manual"]),
+  copy: Schema.Literals(["idle", "copied", "failed"]),
   error: Schema.NullOr(Schema.String),
 });
 const FileSchema = Schema.instanceOf(File);
@@ -18,11 +18,9 @@ export const Msg = UiSchema.TaggedEnum({
   Reset: {},
   Copy: {},
   Copied: {},
-  ManualCopy: {},
+  CopyFailed: {},
   ClearCopy: {},
-  CloseCopy: {},
-  // Escape. Focus moves only if it was inside the panel that closes.
-  Dismiss: { panel: Schema.Literals(["import", "copy"]), refocus: Schema.Boolean },
+  Dismiss: { refocus: Schema.Boolean },
   Choose: { file: FileSchema },
   Rejected: { reason: Schema.Literals(["too-many-files", "invalid-type", "file-too-large"]) },
   Read: { text: Schema.String },
@@ -40,35 +38,51 @@ export const ReadFile = Command.make(
       }),
     ),
 );
-const promptRef = Html.ref("Setup instructions", "textarea");
-const copyRef = Html.ref("Copy prompt", "button");
 const importRef = Html.ref("Import CSV", "button");
-// Return focus to a panel's button when the focused control is about to go.
-const focusButton = (ref: typeof copyRef) => HtmlCommand.focus(ref, () => Component.noop);
-const dismissal = (panel: "import" | "copy") =>
-  Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(
-    Mount.map(() =>
-      Msg.Dismiss({
-        panel,
-        refocus: !!document.activeElement?.closest("#import-panel, .manual-copy"),
-      }),
-    ),
-  );
+const focusImport = () => HtmlCommand.focus(importRef, () => Component.noop);
+const dismissal = Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(
+  Mount.map(() => Msg.Dismiss({ refocus: !!document.activeElement?.closest("#import-panel") })),
+);
 const rejections: Record<typeof FileDropRejectReason.Type, string> = {
   "too-many-files": "Drop one CSV file at a time.",
   "invalid-type": "Choose a .csv file.",
   "file-too-large": "Use a monthly summary under 2 MB.",
 };
+async function copyPrompt(prompt: string, signal: AbortSignal) {
+  try {
+    await navigator.clipboard.writeText(prompt);
+    return;
+  } catch {
+    signal.throwIfAborted();
+  }
+  // Some offline viewers only support copying a selection during a click.
+  const field = document.createElement("textarea");
+  field.value = prompt;
+  field.readOnly = true;
+  field.style.cssText = "position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none";
+  const focus = document.activeElement;
+  document.body.append(field);
+  try {
+    field.focus({ preventScroll: true });
+    field.select();
+    if (document.activeElement !== field || !document.execCommand("copy")) {
+      throw new Error("Clipboard unavailable");
+    }
+  } finally {
+    field.remove();
+    if (focus instanceof HTMLElement) focus.focus({ preventScroll: true });
+  }
+}
 export const CopyPrompt = Command.make(
   "Copy setup prompt",
   { args: { prompt: Schema.String }, mode: "switch" },
   ({ prompt }) =>
-    Effect.tryPromise(() => navigator.clipboard.writeText(prompt)).pipe(
-      Effect.match({ onSuccess: () => Msg.Copied(), onFailure: () => Msg.ManualCopy() }),
+    Effect.tryPromise((signal) => copyPrompt(prompt, signal)).pipe(
+      Effect.match({ onSuccess: () => Msg.Copied(), onFailure: () => Msg.CopyFailed() }),
     ),
 );
-const ClearFeedback = Command.make("Clear copy feedback", { args: {}, mode: "switch" }, () =>
-  Effect.sleep("2 seconds").pipe(Effect.as(Msg.ClearCopy())),
+export const ClearFeedback = Command.make("Clear copy feedback", { args: {}, mode: "switch" }, () =>
+  Effect.sleep("1200 millis").pipe(Effect.as(Msg.ClearCopy())),
 );
 
 function importer(
@@ -79,7 +93,6 @@ function importer(
 ) {
   const imported = s.report.source === "import";
   const personal = s.report.source === "personal";
-  const copied = s.copy === "copied";
   return h.div.class("importer").children(
     h.div.class("source-bar").children(
       h.span
@@ -93,14 +106,17 @@ function importer(
         ),
       h.button
         .id("copy-prompt")
-        .ref(copyRef)
-        .class(copied && "copied")
+        .class(s.copy !== "idle" && s.copy)
         .attrs({
-          title: "Copy setup instructions for your coding agent. No usage data is included.",
-          "aria-live": "polite",
+          "aria-label":
+            s.copy === "failed"
+              ? "Copy prompt failed. Try again."
+              : s.copy === "copied"
+                ? "Copy prompt, copied"
+                : "Copy prompt",
         })
         .on("click", Msg.Copy())
-        .children(h.i.attr("aria-hidden", "true"), copied ? "Copied" : "Copy prompt"),
+        .children(h.i.attr("aria-hidden", "true"), "Copy prompt"),
       imported && h.button.id("reset").on("click", Msg.Reset()).children("Clear data"),
       !personal &&
         h.button
@@ -110,30 +126,11 @@ function importer(
           .on("click", Msg.Toggle())
           .children(s.open ? "Cancel" : imported ? "Replace CSV" : "Import CSV"),
     ),
-    s.copy === "manual" &&
-      h.section
-        .class("manual-copy")
-        .onMount(dismissal("copy"))
-        .children(
-          h.div
-            .class("panel-top")
-            .children(
-              h.p
-                .attr("role", "status")
-                .children("Copy this text and paste it into your coding agent."),
-              h.button.on("click", Msg.CloseCopy()).children("Close"),
-            ),
-          h.textarea
-            .ref(promptRef)
-            .class("prompt")
-            .attrs({ readonly: "", rows: "4", "aria-label": "Setup prompt" })
-            .value(prompt),
-        ),
     s.open &&
       h.section
         .id("import-panel")
         .attr("aria-label", "Import monthly totals")
-        .onMount(dismissal("import"))
+        .onMount(dismissal)
         .children(
           h.h2("Use your own totals"),
           h.p("Drop or choose a CSV, or paste one row per month and model."),
@@ -182,18 +179,16 @@ export const App = Html.component({
   }),
   update: {
     Copy: ($) =>
-      $.run(Command.interrupt(ClearFeedback), CopyPrompt.make({ prompt: $.props.prompt })),
-    Copied: ($) => $.evolve({ copy: "copied" }).run(ClearFeedback.make({})),
-    ManualCopy: ($) =>
-      $.evolve({ copy: "manual" }).run(
-        HtmlCommand.focus(promptRef, () => Component.noop),
-        HtmlCommand.select(promptRef, () => Component.noop),
+      $.evolve({ copy: "idle" }).run(
+        Command.interrupt(ClearFeedback),
+        CopyPrompt.make({ prompt: $.props.prompt }),
       ),
+    Copied: ($) => $.evolve({ copy: "copied" }).run(ClearFeedback.make({})),
+    CopyFailed: ($) => $.evolve({ copy: "failed" }).run(ClearFeedback.make({})),
     ClearCopy: ($) => $.evolve({ copy: "idle" }),
-    CloseCopy: ($) => $.evolve({ copy: "idle" }).run(focusButton(copyRef)),
     Toggle: ($) => {
       const next = $.evolve({ open: !$.model.open, error: null }).run(Command.interrupt(ReadFile));
-      return $.model.open ? next.run(focusButton(importRef)) : next;
+      return $.model.open ? next.run(focusImport()) : next;
     },
     Reset: ($) =>
       $.evolve({
@@ -201,17 +196,13 @@ export const App = Html.component({
         version: $.model.version + 1,
         open: false,
         error: null,
-      }).run(Command.interrupt(ReadFile), focusButton(importRef)),
+      }).run(Command.interrupt(ReadFile), focusImport()),
     Choose: ($, { file }) => $.evolve({ error: null }).run(ReadFile.make({ file })),
     Rejected: ($, { reason }) =>
       $.evolve({ open: true, error: rejections[reason] }).run(Command.interrupt(ReadFile)),
-    Dismiss: ($, { panel, refocus }) => {
-      if (panel === "copy") {
-        const next = $.evolve({ copy: "idle" });
-        return refocus ? next.run(focusButton(copyRef)) : next;
-      }
+    Dismiss: ($, { refocus }) => {
       const next = $.evolve({ open: false, error: null }).run(Command.interrupt(ReadFile));
-      return refocus ? next.run(focusButton(importRef)) : next;
+      return refocus ? next.run(focusImport()) : next;
     },
     Read: ($, { text }) => {
       // A paste supersedes an in-flight file even if the pasted CSV is invalid.
@@ -233,7 +224,7 @@ export const App = Html.component({
         error: null,
       }).run(Command.interrupt(ReadFile));
       // A file dropped on a closed importer leaves focus where it was.
-      return $.model.open ? next.run(focusButton(importRef)) : next;
+      return $.model.open ? next.run(focusImport()) : next;
     },
     Failed: ($, { reason }) =>
       $.evolve({ open: true, error: reason }).run(Command.interrupt(ReadFile)),

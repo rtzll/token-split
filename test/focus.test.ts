@@ -42,15 +42,20 @@ test("controls that remove themselves hand focus on", () => {
   }
 });
 
-test("dismissing an importer panel returns to its button only when focus was inside", () => {
-  for (const [panel, name] of [
-    ["import", "Import CSV"],
-    ["copy", "Copy prompt"],
-  ] as const)
-    for (const refocus of [true, false]) {
-      const story = Story.start(App, { report, prompt: "Collect local totals" });
-      story.send(AppMsg.Dismiss({ panel, refocus }));
-      expect(focused(story)).toBe(refocus ? name : null);
-      if (refocus) story.resolve(HtmlCommand.Focus, { found: true });
-    }
+test("dismissing the importer returns to its button only when focus was inside", () => {
+  for (const refocus of [true, false]) {
+    const story = Story.start(App, { report, prompt: "Collect local totals" });
+    story.send(AppMsg.Toggle()).send(AppMsg.Dismiss({ refocus }));
+    expect(focused(story)).toBe(refocus ? "Import CSV" : null);
+    if (refocus) story.resolve(HtmlCommand.Focus, { found: true });
+  }
+});
+
+test("copy feedback leaves focus and the import panel alone", () => {
+  for (const result of [AppMsg.Copied(), AppMsg.CopyFailed()]) {
+    const story = Story.start(App, { report, prompt: "Collect local totals" });
+    story.send(result);
+    expect(focused(story)).toBeNull();
+    expect(story.model.open).toBe(false);
+  }
 });
