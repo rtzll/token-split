@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlFiles } from "effect/ui/html";
 import { Chart } from "./chart";
@@ -205,27 +205,25 @@ export const App = Html.component({
         : $.evolve({ error: null }).run(ReadFile.make({ file })),
     Read: ($, { text }) => {
       // A paste supersedes an in-flight file even if the pasted CSV is invalid.
-      try {
-        const report: Report = {
-          ...readCsv(text),
-          source: "import",
-          note: "Monthly totals from your CSV.",
-          coverage: {},
-        };
-        const next = $.evolve({
-          report,
-          version: $.model.version + 1,
-          open: false,
-          error: null,
-        }).run(Command.interrupt(ReadFile));
-        // A file dropped on a closed importer leaves focus where it was.
-        return $.model.open ? next.run(focusButton(importRef)) : next;
-      } catch (error) {
-        return $.evolve({
-          open: true,
-          error: error instanceof Error ? error.message : "Check the format of your CSV.",
-        }).run(Command.interrupt(ReadFile));
-      }
+      const parsed = readCsv(text);
+      if (Result.isFailure(parsed))
+        return $.evolve({ open: true, error: parsed.failure.message }).run(
+          Command.interrupt(ReadFile),
+        );
+      const report: Report = {
+        ...parsed.success,
+        source: "import",
+        note: "Monthly totals from your CSV.",
+        coverage: {},
+      };
+      const next = $.evolve({
+        report,
+        version: $.model.version + 1,
+        open: false,
+        error: null,
+      }).run(Command.interrupt(ReadFile));
+      // A file dropped on a closed importer leaves focus where it was.
+      return $.model.open ? next.run(focusButton(importRef)) : next;
     },
     Failed: ($, { reason }) =>
       $.evolve({ open: true, error: reason }).run(Command.interrupt(ReadFile)),

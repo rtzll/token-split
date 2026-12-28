@@ -1,4 +1,5 @@
-import { Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
+import { Csv } from "effect/encoding";
 import type { Row } from "./usage";
 
 const Counts = Schema.Tuple([Schema.Int, Schema.Int, Schema.Int]);
@@ -15,25 +16,31 @@ export const maxBytes = 2 * 1024 * 1024;
 const detail = ["input_excluding_cache_reads", "cache_reads", "output_including_reasoning"];
 const full = ["scope", "month", "model", "total_tokens", "without_cache_reads", ...detail];
 
-// One physical line per record. Allow quoted commas and escaped double quotes.
-function fields(line: string, n: number) {
-  const values: string[] = [];
-  const field = /(?:[ \t]*"((?:[^"]|"")*)"[ \t]*|([^",]*))(,|$)/y;
-  while (true) {
-    const match = field.exec(line);
-    if (!match) throw new Error(`Check the quotes on line ${n}.`);
-    values.push((match[1]?.replaceAll('""', '"') ?? match[2]).trim());
-    if (!match[3]) return values;
-  }
-}
+export class ReportError extends Schema.TaggedError<ReportError>()("ReportError", {
+  message: Schema.String,
+}) {}
+const fail = (message: string) => Effect.fail(new ReportError({ message }));
 
+// One physical line per record. Cells are trimmed.
+const records = (text: string) =>
+  Stream.make(text).pipe(
+    Stream.pipeThroughChannel(Csv.decodeString({ maxRecordSize: Infinity })),
+    Stream.runCollect,
+    Effect.catchTag("CsvError", ({ line }) => fail(`Check the quotes on line ${line}.`)),
+    Effect.flatMap((rows) => {
+      const broken = rows.findIndex((row) => row.some((cell) => /[\r\n]/.test(cell)));
+      return broken < 0
+        ? Effect.succeed(rows.map((row) => row.map((cell) => cell.trim())))
+        : fail(`Check the quotes on line ${broken + 1}.`);
+    }),
+  );
 // The builder and the browser accept the same two formats. Never combine
 // a main-only row with its inclusive counterpart by addition.
-export function readCsv(text: string): Pick<Report, "rows" | "detailed"> {
+const parse = Effect.fnUntraced(function* (text: string) {
   if (new TextEncoder().encode(text).length > maxBytes)
-    throw new Error("Use a monthly summary under 2 MB.");
-  const lines = text.trim().split(/\r\n?|\n/);
-  const header = fields(lines[0], 1).map((s) => s.toLowerCase());
+    return yield* fail("Use a monthly summary under 2 MB.");
+  const [first = [""], ...body] = yield* records(text.trim());
+  const header = first.map((s) => s.toLowerCase());
   const matches = (cols: string[]) =>
     header.length === cols.length && cols.every((c) => header.includes(c));
   const detailed = matches(full);
@@ -42,7 +49,7 @@ export function readCsv(text: string): Pick<Report, "rows" | "detailed"> {
     !matches(["month", "model", "tokens"]) &&
     !matches(["month", "model", "total_tokens"])
   ) {
-    throw new Error(
+    return yield* fail(
       "Start with the three column names month,model,tokens or use a full Token Split report.",
     );
   }
@@ -50,41 +57,44 @@ export function readCsv(text: string): Pick<Report, "rows" | "detailed"> {
   type Pair = { month: string; model: string; main?: Amounts; with_delegated?: Amounts };
   const pairs = new Map<string, Pair>();
   let total = 0;
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const values = fields(lines[i], i + 1);
+  for (const [i, values] of body.entries()) {
+    if (values.length === 1 && !values[0]) continue;
     const get = (name: string) => values[header.indexOf(name)];
-    const fail = (why: string): never => {
-      throw new Error(`Line ${i + 1} — ${why}`);
-    };
-    if (values.length !== header.length) fail("Column count differs from the header.");
+    const failLine = (why: string) => fail(`Line ${i + 2} — ${why}`);
+    if (values.length !== header.length)
+      return yield* failLine("Column count differs from the header.");
     const month = get("month"),
       model = get("model");
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail("Use a month like 2026-03.");
-    if (!model || model.length > 120) fail("Use a model name of 1–120 characters.");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+      return yield* failLine("Use a month like 2026-03.");
+    if (!model || model.length > 120)
+      return yield* failLine("Use a model name of 1–120 characters.");
     const count = (name: string) => {
       const field = get(name);
-      if (!/^\d+$/.test(field) || !Number.isSafeInteger(Number(field)))
-        fail("Use whole token counts without separators.");
-      return Number(field);
+      return /^\d+$/.test(field) && Number.isSafeInteger(Number(field))
+        ? Effect.succeed(Number(field))
+        : failLine("Use whole token counts without separators.");
     };
-    const tokens = count(header.includes("tokens") ? "tokens" : "total_tokens");
+    const tokens = yield* count(header.includes("tokens") ? "tokens" : "total_tokens");
     const scope = detailed ? get("scope") : "with_delegated";
     if (scope !== "main" && scope !== "with_delegated")
-      throw new Error(`Line ${i + 1} — Unknown scope.`);
+      return yield* failLine("Unknown scope.");
     const amounts: Amounts = detailed
-      ? [count(detail[0]), count(detail[1]), count(detail[2])]
+      ? [yield* count(detail[0]), yield* count(detail[1]), yield* count(detail[2])]
       : [tokens, 0, 0];
     const [input, cache, output] = amounts;
     if (
       detailed &&
-      (input + cache + output !== tokens || input + output !== count("without_cache_reads"))
+      (input + cache + output !== tokens ||
+        input + output !== (yield* count("without_cache_reads")))
     )
-      fail("Token columns disagree.");
+      return yield* failLine("Token columns disagree.");
     const key = month + "|" + model;
     const pair: Pair = pairs.get(key) ?? { month, model };
     if (pair[scope])
-      fail("Duplicate month and model. Combine matching totals into one row per scope.");
+      return yield* failLine(
+        "Duplicate month and model. Combine matching totals into one row per scope.",
+      );
     pair[scope] = amounts;
     pairs.set(key, pair);
     if (scope === "with_delegated") total += tokens;
@@ -92,12 +102,15 @@ export function readCsv(text: string): Pick<Report, "rows" | "detailed"> {
   const rows: Row[] = [];
   for (const { month, model, main, with_delegated: inclusive } of pairs.values()) {
     if (!inclusive || main?.some((n, i) => n > inclusive[i]))
-      throw new Error("Every main row needs matching inclusive totals at least as large.");
+      return yield* fail("Every main row needs matching inclusive totals at least as large.");
     rows.push([month, model, detailed ? (main ?? [0, 0, 0]) : inclusive, inclusive]);
   }
   if (!total || !Number.isSafeInteger(total))
-    throw new Error(
+    return yield* fail(
       "Provide at least one positive token count and keep the total within the safe integer range.",
     );
   return { rows, detailed };
-}
+});
+
+/** Read a CSV report. A problem with the text comes back as a value. */
+export const readCsv = (text: string) => Effect.runSync(Effect.result(parse(text)));

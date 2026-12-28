@@ -1,9 +1,10 @@
+import { Result } from "effect";
 import { layout, WIDTH } from "./src/dots";
 import { readCsv } from "./src/report";
 import { months, summarize } from "./src/usage";
 
 // The social card always uses the fictional year. Larger dots survive feed-size previews.
-const sample = readCsv(await Bun.file("test/sample.csv").text());
+const sample = Result.getOrThrow(readCsv(await Bun.file("test/sample.csv").text()));
 const data = summarize(sample.rows, "2026", "all", true);
 const { batches } = layout(data, 96);
 const icon = await Bun.file("src/favicon.svg").text();

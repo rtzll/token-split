@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
@@ -5,7 +6,7 @@ import { App, CopyPrompt, Msg, ReadFile } from "../src/app";
 import { maxBytes, readCsv, type Report } from "../src/report";
 
 const csv = (name: string) => "month,model,tokens\n2026-03," + name + ",15";
-const sample: Report = { ...readCsv(csv("Sample")), source: "sample", coverage: {}, note: "" };
+const sample: Report = { ...Result.getOrThrow(readCsv(csv("Sample"))), source: "sample", coverage: {}, note: "" };
 const prompt = "Collect local totals";
 const file = new File([csv("File")], "report.csv", { lastModified: 0 });
 const large = new File([new Uint8Array(maxBytes + 1)], "large.csv", { lastModified: 0 });

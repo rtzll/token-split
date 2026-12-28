@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { createHash } from "node:crypto";
 import { readCsv, type Report } from "./src/report";
 
@@ -21,7 +22,7 @@ const target = personal
 if (!(await source.exists()))
   throw new Error("Provide your monthly CSV with just build path/to/report.csv");
 const report: Report = {
-  ...readCsv(await source.text()),
+  ...Result.getOrThrow(readCsv(await source.text())),
   source: personal ? "personal" : "sample",
   note: personal
     ? "Local personal records · Snapshot " +

@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import { gen, property } from "@anomaly/tear/pbt";
 import { propTest } from "@anomaly/tear/pbt/bun";
 import { expect } from "bun:test";
@@ -33,7 +34,7 @@ propTest(
     if (reverse) lines.reverse();
     // A different year ensures a positive report even for all-zero generated inputs.
     const extra = "with_delegated,2025-03,GPT-X,1,1,1,0,0";
-    const { rows } = readCsv([header, ...lines, extra].join("\n"));
+    const { rows } = Result.getOrThrow(readCsv([header, ...lines, extra].join("\n")));
     for (const delegated of [true, false]) {
       const { fresh, cache, output } = delegated ? inclusive : main;
       const total = (metric: "all" | "uncached" | "output") =>
@@ -59,7 +60,7 @@ propTest(
         "\uFEFFMODEL,total_tokens,month",
         '"' + model.replaceAll('"', '""') + '",' + (tokens + 1) + ",2026-03",
       ].join(newline);
-      const { rows } = readCsv(csv);
+      const { rows } = Result.getOrThrow(readCsv(csv));
       const amounts = [tokens + 1, 0, 0] as const;
       expect(rows, "CSV round trip").toEqual([["2026-03", model, amounts, amounts]]);
     },
@@ -71,13 +72,13 @@ propTest(
   property(count, (n) => {
     const simple = "month,model,tokens\n2026-01,GPT-X,1\n";
     for (const bad of ["-" + (n + 1), n + ".1", n + "e1", n + ",0"]) {
-      expect(() => readCsv(simple + "2026-02,GPT-X," + bad), "invalid number").toThrow();
+      expect(Result.isFailure(readCsv(simple + "2026-02,GPT-X," + bad)), "invalid number").toBe(true);
     }
-    expect(() => readCsv(simple + "2026-01,GPT-X," + n), "duplicate").toThrow();
+    expect(Result.isFailure(readCsv(simple + "2026-01,GPT-X," + n)), "duplicate").toBe(true);
     const row = (scope: string, input: number, cache: number) =>
       [scope, "2026-02", "Claude X", input + cache, input, input, cache, 0].join(",");
     const invalid = [header, row("main", n + 1, 0), row("with_delegated", n, 2)];
-    expect(() => readCsv(invalid.join("\n")), "negative delegated input").toThrow();
+    expect(Result.isFailure(readCsv(invalid.join("\n"))), "negative delegated input").toBe(true);
   }),
 );
 

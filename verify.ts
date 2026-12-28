@@ -1,3 +1,4 @@
+import { Result } from "effect";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
@@ -20,7 +21,7 @@ assert(lstatSync("dist").isDirectory());
 assert.deepEqual(readdirSync("dist").sort(), assets);
 for (const name of assets) assert(lstatSync("dist/" + name).isFile());
 
-const expected = readCsv(await sample.text());
+const expected = Result.getOrThrow(readCsv(await sample.text()));
 const site = await Bun.file("dist/index.html").text();
 const offline = await Bun.file("share/token-split.html").text();
 const metadata = await Bun.file("src/site.html").text();
