@@ -1,12 +1,12 @@
 # Token Split
 
-[Try the demo](https://token-split.christianrotzoll.com) · [Download the offline viewer](https://github.com/rtzll/token-split/releases/latest/download/token-split.html)
+[Play the demo with sound](https://token-split.christianrotzoll.com/) · [Download the offline viewer](https://github.com/rtzll/token-split/releases/latest/download/token-split.html)
 
 Explore your coding agent tokens by month, model and provider.
 
-Our fictional developer was “just going to try DeepSeek for the weekend.” Check December, then switch to **Provider** to see who won the year.
+Sweep from January to December. The taller the column, the higher the note. Switch to **Provider** and play the blue column from top to bottom. The demo uses fictional data.
 
-[![Token Split highlights December, regroups a year of sample tokens by provider and shows the breakdown by DeepSeek model.](docs/demo.gif)](https://token-split.christianrotzoll.com/)
+[![A cursor sweeps through twelve months of fictional token usage, switches to Provider and highlights three OpenAI models in turn.](docs/demo.gif)](https://token-split.christianrotzoll.com/)
 
 ## Make your chart with a coding agent
 
@@ -46,6 +46,8 @@ For **Output only**, **Skip cache reads** and **Subagents**, see the [detailed e
 
 Switch between **Month** and **Provider** to watch the dots regroup. Hover or focus a column for a breakdown. Click or tap for exact rankings. Pin a month and choose a provider to see its models that month.
 
+Sound starts on in the live demo. Some browsers need a click or tap before the first note. Use the speaker button to mute the chart. The current offline download predates sound; build locally for the latest viewer.
+
 Providers appear in descending order of usage for the current year and filters. Model names determine the family, including names with a router prefix. Other families and missing labels go into **Other**. `Unlabelled` tokens count toward totals without a model rank.
 
 Each month rounds to the nearest dot. Providers divide those dots by largest remainder. Hover over a provider to see its models in shades of the same color. Small models can have no dots. Totals and rankings always use original counts. Missing logs and tools without local counters can leave gaps.
@@ -66,6 +68,6 @@ bun run build
 
 ## Credits and license
 
-Built with [Effect UI](https://github.com/Effect-TS/effect) and tested with Tear. Token Split is [MIT licensed](LICENSE). The viewer includes Effect's license.
+Built with [Effect UI](https://github.com/Effect-TS/effect) and tested with Tear. [Ruido](https://github.com/AnaArsonist/ruido) synthesizes the notes in your browser. Token Split is [MIT licensed](LICENSE). The viewer includes the licenses for Effect and Ruido.
 
 The demo uses real model names and invented counts. [OpenCode Data](https://opencode.ai/data) inspired the late DeepSeek V4.1 Flash surge. The rounded daily totals from November 2–30 and December 1–27, 2026 suggested roughly 71% and 73% shares for those periods. We applied those shares to fictional full months. The rest of the split and the 42 billion annual total are invented.
