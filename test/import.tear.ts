@@ -3,13 +3,12 @@ import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 import { App, CopyPrompt, Msg, ReadFile } from "../src/app";
-import { maxBytes, readCsv, type Report } from "../src/report";
+import { readCsv, type Report } from "../src/report";
 
 const csv = (name: string) => "month,model,tokens\n2026-03," + name + ",15";
 const sample: Report = { ...Result.getOrThrow(readCsv(csv("Sample"))), source: "sample", coverage: {}, note: "" };
 const prompt = "Collect local totals";
 const file = new File([csv("File")], "report.csv", { lastModified: 0 });
-const large = new File([new Uint8Array(maxBytes + 1)], "large.csv", { lastModified: 0 });
 
 type Action = {
   op: "toggle" | "reset" | "file" | "finish" | "fail" | "paste" | "invalid" | "oversize" | "copy";
@@ -56,7 +55,7 @@ const viewer = host<ReturnType<typeof open>, Action, void, Snapshot>({
         s.send(Msg.Read({ text: "invalid" }));
         break;
       case "oversize":
-        s.send(Msg.Choose({ file: large }));
+        s.send(Msg.Rejected({ reason: "file-too-large" }));
         break;
       case "copy":
         s.send(Msg.Copy()).expectHas(CopyPrompt.make({ prompt })).keepPending(CopyPrompt);

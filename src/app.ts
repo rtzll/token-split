@@ -1,6 +1,7 @@
-import { Effect, Result, Schema } from "effect";
-import { Command, Component, UiSchema } from "effect/ui";
+import { ByteSize, Effect, Result, Schema } from "effect";
+import { Command, Component, Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlFiles } from "effect/ui/html";
+import { Dismissal, FileDrop, type FileDropRejectReason } from "effect/ui/kit";
 import { Chart } from "./chart";
 import { maxBytes, readCsv, Report } from "./report";
 
@@ -8,7 +9,6 @@ const Model = Schema.Struct({
   report: Report,
   version: Schema.Int,
   open: Schema.Boolean,
-  dragging: Schema.Boolean,
   copy: Schema.Literals(["idle", "copied", "manual"]),
   error: Schema.NullOr(Schema.String),
 });
@@ -21,8 +21,10 @@ export const Msg = UiSchema.TaggedEnum({
   ManualCopy: {},
   ClearCopy: {},
   CloseCopy: {},
+  // Escape. Focus moves only if it was inside the panel that closes.
+  Dismiss: { panel: Schema.Literals(["import", "copy"]), refocus: Schema.Boolean },
   Choose: { file: FileSchema },
-  Drag: { active: Schema.Boolean },
+  Rejected: { reason: Schema.Literals(["too-many-files", "invalid-type", "file-too-large"]) },
   Read: { text: Schema.String },
   Failed: { reason: Schema.String },
 });
@@ -43,10 +45,20 @@ const copyRef = Html.ref("Copy prompt", "button");
 const importRef = Html.ref("Import CSV", "button");
 // Return focus to a panel's button when the focused control is about to go.
 const focusButton = (ref: typeof copyRef) => HtmlCommand.focus(ref, () => Component.noop);
-const onEscape =
-  (message: typeof Msg.Type | false) =>
-  ({ key, composing }: { key: string; composing: boolean }) =>
-    key === "Escape" && !composing && message ? message : undefined;
+const dismissal = (panel: "import" | "copy") =>
+  Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(
+    Mount.map(() =>
+      Msg.Dismiss({
+        panel,
+        refocus: !!document.activeElement?.closest("#import-panel, .manual-copy"),
+      }),
+    ),
+  );
+const rejections: Record<typeof FileDropRejectReason.Type, string> = {
+  "too-many-files": "Drop one CSV file at a time.",
+  "invalid-type": "Choose a .csv file.",
+  "file-too-large": "Use a monthly summary under 2 MB.",
+};
 export const CopyPrompt = Command.make(
   "Copy setup prompt",
   { args: { prompt: Schema.String }, mode: "switch" },
@@ -59,7 +71,12 @@ const ClearFeedback = Command.make("Clear copy feedback", { args: {}, mode: "swi
   Effect.sleep("2 seconds").pipe(Effect.as(Msg.ClearCopy())),
 );
 
-function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: string) {
+function importer(
+  h: Html.H<typeof Msg.Type>,
+  s: typeof Model.Type,
+  prompt: string,
+  picker: View.Children<typeof Msg.Type, never>[number],
+) {
   const imported = s.report.source === "import";
   const personal = s.report.source === "personal";
   const copied = s.copy === "copied";
@@ -83,7 +100,6 @@ function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: stri
           "aria-live": "polite",
         })
         .on("click", Msg.Copy())
-        .on("keydown", onEscape(s.copy === "manual" && Msg.CloseCopy()), { preventDefault: true })
         .children(h.i.attr("aria-hidden", "true"), copied ? "Copied" : "Copy prompt"),
       imported && h.button.id("reset").on("click", Msg.Reset()).children("Clear data"),
       !personal &&
@@ -92,13 +108,12 @@ function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: stri
           .ref(importRef)
           .attr("aria-expanded", s.open ? "true" : "false")
           .on("click", Msg.Toggle())
-          .on("keydown", onEscape(s.open && Msg.Toggle()), { preventDefault: true })
           .children(s.open ? "Cancel" : imported ? "Replace CSV" : "Import CSV"),
     ),
     s.copy === "manual" &&
       h.section
         .class("manual-copy")
-        .on("keydown", onEscape(Msg.CloseCopy()), { preventDefault: true })
+        .onMount(dismissal("copy"))
         .children(
           h.div
             .class("panel-top")
@@ -118,7 +133,7 @@ function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: stri
       h.section
         .id("import-panel")
         .attr("aria-label", "Import monthly totals")
-        .on("keydown", onEscape(Msg.Toggle()), { preventDefault: true })
+        .onMount(dismissal("import"))
         .children(
           h.h2("Use your own totals"),
           h.p("Drop or choose a CSV, or paste one row per month and model."),
@@ -134,15 +149,7 @@ function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: stri
                 placeholder: "month,model,tokens\n2026-01,GPT-5,24000\n2026-02,GPT-5,51000",
               }),
               h.div.class("file-actions").children(
-                h.label.class("file-button").children(
-                  h.input
-                    .attrs({ type: "file", accept: ".csv,text/csv" })
-                    .value("")
-                    .on("change", ({ files }) =>
-                      files[0] ? Msg.Choose({ file: files[0] }) : undefined,
-                    ),
-                  "Choose CSV",
-                ),
+                picker,
                 h.button.attr("type", "submit").children("Show chart"),
               ),
               s.error
@@ -170,7 +177,6 @@ export const App = Html.component({
     report: props.report,
     version: 0,
     open: false,
-    dragging: false,
     error: null,
     copy: "idle",
   }),
@@ -196,13 +202,17 @@ export const App = Html.component({
         open: false,
         error: null,
       }).run(Command.interrupt(ReadFile), focusButton(importRef)),
-    Drag: ($, { active }) => $.evolve({ dragging: active }),
-    Choose: ($, { file }) =>
-      file.size > maxBytes
-        ? $.evolve({ open: true, error: "Use a monthly summary under 2 MB." }).run(
-            Command.interrupt(ReadFile),
-          )
-        : $.evolve({ error: null }).run(ReadFile.make({ file })),
+    Choose: ($, { file }) => $.evolve({ error: null }).run(ReadFile.make({ file })),
+    Rejected: ($, { reason }) =>
+      $.evolve({ open: true, error: rejections[reason] }).run(Command.interrupt(ReadFile)),
+    Dismiss: ($, { panel, refocus }) => {
+      if (panel === "copy") {
+        const next = $.evolve({ copy: "idle" });
+        return refocus ? next.run(focusButton(copyRef)) : next;
+      }
+      const next = $.evolve({ open: false, error: null }).run(Command.interrupt(ReadFile));
+      return refocus ? next.run(focusButton(importRef)) : next;
+    },
     Read: ($, { text }) => {
       // A paste supersedes an in-flight file even if the pasted CSV is invalid.
       const parsed = readCsv(text);
@@ -228,39 +238,41 @@ export const App = Html.component({
     Failed: ($, { reason }) =>
       $.evolve({ open: true, error: reason }).run(Command.interrupt(ReadFile)),
   },
-  view: (h, s) => {
-    const personal = s.report.source === "personal";
-    const main = personal
-      ? h.main
-      : h.main
-          .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
-          .on("dragenter", Msg.Drag({ active: true }))
-          .on("dragleave", Msg.Drag({ active: false }))
-          .on("drop", ({ files }) =>
-            files.length === 1 && /\.csv$/i.test(files[0].name)
-              ? Msg.Choose({ file: files[0] })
-              : Msg.Failed({ reason: "Drop one CSV file at a time." }),
-          );
-    return main.children(
-      h.div
-        .class("stage")
-        .children(
-          importer(h, s, h.props.prompt),
-          Chart(h, { key: String(s.version), props: s.report }),
-          !personal &&
-            h.footer.children(
-              h.span("Drop a CSV anywhere. Your data stays in this tab."),
-              h.a
-                .attr("href", "https://github.com/rtzll/token-split")
-                .attrs({ target: "_blank", rel: "noopener noreferrer" })
-                .children("GitHub ↗"),
+  view: (h, s) =>
+    FileDrop(h, {
+      props: {
+        accept: [".csv"],
+        maxSize: ByteSize.bytes(maxBytes),
+        disabled: s.report.source === "personal",
+      },
+      onEmit: {
+        Picked: ({ files }) => Msg.Choose({ file: files[0] }),
+        Rejected: ({ reason }) => Msg.Rejected({ reason }),
+      },
+      view: (drop) =>
+        drop.root(h.main).children(
+          h.div.class("stage").children(
+            importer(
+              h,
+              s,
+              h.props.prompt,
+              drop.trigger(h.button).class("file-button").children("Choose CSV"),
             ),
+            Chart(h, { key: String(s.version), props: s.report }),
+            s.report.source !== "personal" &&
+              h.footer.children(
+                h.span("Drop a CSV anywhere. Your data stays in this tab."),
+                h.a
+                  .attr("href", "https://github.com/rtzll/token-split")
+                  .attrs({ target: "_blank", rel: "noopener noreferrer" })
+                  .children("GitHub ↗"),
+              ),
+          ),
+          drop.dragOver &&
+            h.div
+              .class("drop-hint")
+              .attr("role", "status")
+              .children(h.strong("Drop your CSV here"), h.span("Monthly totals stay in this tab.")),
         ),
-      s.dragging &&
-        h.div
-          .class("drop-hint")
-          .attr("role", "status")
-          .children(h.strong("Drop your CSV here"), h.span("Monthly totals stay in this tab.")),
-    );
-  },
+    }),
 });

@@ -34,7 +34,7 @@ export const Msg = UiSchema.TaggedEnum({
   Close: {},
   // These remove the control that sent them, so they also move focus.
   ClearPin: {},
-  ClosePanel: {},
+  ClosePanel: { refocus: Schema.Boolean },
   ShowAll: {},
   Resized: { width: Schema.Finite },
   Reduced: { reduced: Schema.Boolean },

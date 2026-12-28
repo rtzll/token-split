@@ -83,7 +83,7 @@ test("controls that remove themselves hand focus to one that stays", () => {
       .resolve(HtmlCommand.Focus, { found: true });
     expect([s.model.pinned, s.model.expanded]).toEqual([null, true]);
     s.send(Msg.Pin({ selection: month }))
-      .send(Msg.ClosePanel())
+      .send(Msg.ClosePanel({ refocus: true }))
       .resolve(HtmlCommand.Focus, { found: true });
     expect([s.model.pinned, s.model.expanded]).toEqual([null, false]);
     s.send(Msg.Filter({ filters: { ...s.model.filters, metric: "output" } }))

@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Component, Mount } from "effect/ui";
 import { Canvas, Html, HtmlMount } from "effect/ui/html";
+import { Dismissal } from "effect/ui/kit";
 import { Msg, focus, targets, years, type Plot, type State } from "./model";
 import { DURATION, HEIGHT, WIDTH, modelAt, progress } from "./dots";
 import { months, palette, provider, type Group, type Metric, type Summary } from "./usage";
@@ -244,10 +245,12 @@ function rankings(h: H, s: State, report: Report, data: Summary) {
   return h.section
     .id("panel")
     .attr("aria-label", "Ranked models")
-    .on(
-      "keydown",
-      ({ key, composing }) => (key === "Escape" && !composing ? Msg.ClosePanel() : undefined),
-      { preventDefault: true },
+    .onMount(
+      Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(
+        Mount.map(() =>
+          Msg.ClosePanel({ refocus: !!document.activeElement?.closest("#panel") }),
+        ),
+      ),
     )
     .children(
       h.div.class("panel-top").children(
@@ -444,5 +447,11 @@ export function chartView(h: H, s: State, report: Report, p: Plot) {
         : h.span("Monthly totals"),
     ),
     s.expanded && rankings(h, s, report, data),
+    // With no panel open, Escape lets go of a pinned or highlighted column.
+    !s.expanded &&
+      (s.pinned !== null || s.hover !== null) &&
+      h.span.key("selection").onMount(
+        Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(Mount.map(() => Msg.Close())),
+      ),
   );
 }

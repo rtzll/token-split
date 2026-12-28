@@ -90,7 +90,10 @@ export const Chart = Html.component({
     Pin: ($, { selection }) => pin($.model, selection),
     Close: ($) => $.evolve({ ...clear, expanded: false }),
     ClearPin: ($) => $.set(pin($.model, null)).run(focusOn(rankingRef)),
-    ClosePanel: ($) => $.evolve({ ...clear, expanded: false }).run(focusOn(rankingRef)),
+    ClosePanel: ($, { refocus }) => {
+      const next = $.evolve({ ...clear, expanded: false });
+      return refocus ? next.run(focusOn(rankingRef)) : next;
+    },
     ShowAll: ($) =>
       $.set(
         filter($.model, $.props, { ...$.model.filters, metric: "all", subagents: true }),
@@ -107,10 +110,6 @@ export const Chart = Html.component({
   subscriptions: ({ model, props }) => [
     HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reduced) =>
       Msg.Reduced({ reduced }),
-    ),
-    // A panel that handles its own Escape marks the event as prevented.
-    HtmlSubscription.onDocument("keydown", ({ key, composing, defaultPrevented }) =>
-      key === "Escape" && !composing && !defaultPrevented ? Msg.Close() : undefined,
     ),
     moving(model, plot(props, model.filters)) &&
       HtmlSubscription.onAnimationFrame((delta) => Msg.Frame({ delta })),
