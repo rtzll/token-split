@@ -3,7 +3,7 @@ import { Command, Component, Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlFiles } from "effect/ui/html";
 import { Dismissal, FileDrop, type FileDropRejectReason } from "effect/ui/kit";
 import { Chart } from "./chart";
-import { PageAudio } from "./audio";
+import { PageAudio, Playback } from "./audio";
 import { maxBytes, readCsv, Report } from "./report";
 
 const Model = Schema.Struct({
@@ -11,6 +11,7 @@ const Model = Schema.Struct({
   version: Schema.Int,
   open: Schema.Boolean,
   sound: Schema.Boolean,
+  needsGesture: Schema.Boolean,
   copy: Schema.Literals(["idle", "copied", "failed"]),
   error: Schema.NullOr(Schema.String),
 });
@@ -18,6 +19,7 @@ const FileSchema = Schema.instanceOf(File);
 export const Msg = UiSchema.TaggedEnum({
   Toggle: {},
   ToggleSound: {},
+  PlaybackChanged: { needsGesture: Schema.Boolean },
   Reset: {},
   Copy: {},
   Copied: {},
@@ -96,6 +98,7 @@ function importer(
 ) {
   const imported = s.report.source === "import";
   const personal = s.report.source === "personal";
+  const playing = s.sound && !s.needsGesture;
   return h.div.class("importer").children(
     h.div.class("source-bar").children(
       h.span
@@ -109,10 +112,12 @@ function importer(
         ),
       h.button
         .id("sound")
+        .onMount(Playback().pipe(Mount.map((needsGesture) => Msg.PlaybackChanged({ needsGesture }))))
+        .class(s.needsGesture && "blocked")
         .attrs({
-          "aria-label": "Chart sounds",
-          "aria-pressed": s.sound ? "true" : "false",
-          title: `Turn ${s.sound ? "off" : "on"} chart sounds`,
+          "aria-label": s.needsGesture ? "Click for sound" : "Chart sounds",
+          "aria-pressed": playing ? "true" : "false",
+          title: s.needsGesture ? "Click for sound" : `Turn ${playing ? "off" : "on"} chart sounds`,
         })
         .on("click", Msg.ToggleSound())
         .children(
@@ -130,9 +135,9 @@ function importer(
             })
             .children(
               h.path.attr("d", "M11 4 5 9H2v6h3l6 5Z"),
-              h.path.attr("d", s.sound ? "M15 8q4 4 0 8m3-11q7 7 0 14" : "m16 10 5 5m0-5-5 5"),
+              h.path.attr("d", playing ? "M15 8q4 4 0 8m3-11q7 7 0 14" : "m16 10 5 5m0-5-5 5"),
             ),
-          h.b("Sound"),
+          h.b(s.needsGesture ? "Click for sound" : "Sound"),
         ),
       h.button
         .id("copy-prompt")
@@ -204,11 +209,16 @@ export const App = Html.component({
     version: 0,
     open: false,
     sound: true,
+    needsGesture: false,
     error: null,
     copy: "idle",
   }),
   update: {
-    ToggleSound: ($) => $.evolve({ sound: !$.model.sound }),
+    // While blocked the click asks the browser to resume. Keep the preference
+    // on and wait for the playback mount to confirm success.
+    ToggleSound: ($) => ($.model.needsGesture ? $.model : $.evolve({ sound: !$.model.sound })),
+    PlaybackChanged: ($, { needsGesture }) =>
+      $.evolve({ needsGesture: $.model.sound && needsGesture }),
     Copy: ($) =>
       $.evolve({ copy: "idle" }).run(
         Command.interrupt(ClearFeedback),

@@ -218,7 +218,7 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 #sound { display:flex; align-items:center; justify-content:center; gap:6px; min-height:32px; color:var(--quiet); padding:4px }
 #sound b { font-weight:500 }
 #sound:hover { color:var(--ink) }
-#sound[aria-pressed=true] { color:var(--accent) }
+#sound[aria-pressed=true],#sound.blocked { color:var(--accent) }
 #copy-prompt { display:inline-flex; align-items:center; gap:7px; padding:8px 0; min-width:8.1em; color:var(--ink); font-weight:500 }
 #copy-prompt:hover { color:var(--accent) }
 #copy-prompt i { position:relative; width:13px; height:14px }
