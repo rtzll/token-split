@@ -12,7 +12,7 @@ const file = new File([csv("File")], "report.csv", { lastModified: 0 });
 
 type Action = {
   op: "toggle" | "reset" | "file" | "finish" | "fail" | "paste" | "invalid" | "oversize"
-    | "copy" | "copied" | "denied" | "expire";
+    | "copy" | "copied" | "denied" | "expire" | "sound";
 };
 const open = () => Story.start(App, { report: sample, prompt });
 // Whether the last action moved focus back to the importer's button.
@@ -26,6 +26,7 @@ function observe(s: ReturnType<typeof open>) {
     writes: s.pending.filter((p) => p.command.name === CopyPrompt.name).length,
     timers: s.pending.filter((p) => p.command.name === ClearFeedback.name).length,
     feedback: s.model.copy,
+    sound: s.model.sound,
     refocused: refocused.get(s) ?? false,
   };
 }
@@ -37,6 +38,9 @@ const viewer = host<ReturnType<typeof open>, Action, void, Snapshot>({
   observe,
   act(s, { op }) {
     switch (op) {
+      case "sound":
+        s.send(Msg.ToggleSound());
+        break;
       case "toggle":
         s.send(Msg.Toggle());
         break;
@@ -87,7 +91,7 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
   state: () => ({ last: null }),
   choices({ snapshots: { viewer: s } }) {
     // File drops are also possible while the importer is closed.
-    const ops: Action["op"][] = ["toggle", "copy", "file", "oversize"];
+    const ops: Action["op"][] = ["toggle", "copy", "file", "oversize", "sound"];
     if (s.active !== "Sample") ops.push("reset");
     if (s.open) ops.push("paste", "invalid");
     if (s.reads) ops.push("finish", "fail");
@@ -100,8 +104,19 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
     hosts.viewer.send(a);
   },
   check({ state: { last }, snapshots: { viewer: s }, collect }) {
-    if (!last) return;
+    if (!last) {
+      assert(s.sound, "sound starts enabled");
+      return;
+    }
     const { before, op } = last;
+    if (op === "sound") {
+      if (before.writes) collect("sound switch while copying");
+      expect(s, "the sound switch leaves pending work alone").toEqual({
+        ...before, sound: !before.sound, refocused: false,
+      });
+      return;
+    }
+    expect(s.sound, "imports and clipboard actions preserve mute").toEqual(before.sound);
     if (op === "copy" || op === "copied" || op === "denied" || op === "expire") {
       if (op === "copy" && s.active !== "Sample") collect("copy after import");
       if (op === "copy" && before.writes) collect("repeat while copying");
