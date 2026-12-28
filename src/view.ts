@@ -1,11 +1,13 @@
 import { Effect, Schema } from "effect";
 import { Component, Mount } from "effect/ui";
-import { Canvas, HtmlMount, type Html } from "effect/ui/html";
+import { Canvas, Html, HtmlMount } from "effect/ui/html";
 import { Msg, focus, targets, years, type Plot, type State } from "./model";
 import { DURATION, HEIGHT, WIDTH, modelAt, progress } from "./dots";
 import { months, palette, provider, type Group, type Metric, type Summary } from "./usage";
 import type { Report } from "./report";
 
+export const rankingRef = Html.ref("Rankings", "button");
+export const subagentsRef = Html.ref("Subagents", "input");
 type H = Html.H<typeof Msg.Type>;
 const format = (n: number) => n.toLocaleString("en-US");
 const suffixes = ["", "K", "M", "B", "T", "Q"];
@@ -242,13 +244,18 @@ function rankings(h: H, s: State, report: Report, data: Summary) {
   return h.section
     .id("panel")
     .attr("aria-label", "Ranked models")
+    .on(
+      "keydown",
+      ({ key, composing }) => (key === "Escape" && !composing ? Msg.ClosePanel() : undefined),
+      { preventDefault: true },
+    )
     .children(
       h.div.class("panel-top").children(
         h.h2.id("rank-title").children(period + " · " + (group?.name ?? "Models")),
         s.pinned &&
           h.button
             .id("clear")
-            .on("click", Msg.Pin({ selection: null }))
+            .on("click", Msg.ClearPin())
             .children("Full year"),
       ),
       h.p
@@ -319,7 +326,7 @@ function emptyChart(h: H, filters: State["filters"], report: Report) {
         ),
       reset &&
         h.button
-          .on("click", Msg.Filter({ filters: { ...filters, metric: "all", subagents: true } }))
+          .on("click", Msg.ShowAll())
           .children("Show all tokens"),
     );
 }
@@ -402,6 +409,7 @@ export function chartView(h: H, s: State, report: Report, p: Plot) {
     h.div.class("controls").children(
       h.button
         .id("ranking")
+        .ref(rankingRef)
         .attrs({ "aria-controls": "panel", "aria-expanded": s.expanded ? "true" : "false" })
         .on("click", s.expanded ? Msg.Close() : Msg.Pin({ selection: null }))
         .children("Rankings", h.i()),
@@ -424,6 +432,7 @@ export function chartView(h: H, s: State, report: Report, p: Plot) {
             h.label.class("switch").children(
               h.input
                 .id("subagents")
+                .ref(subagentsRef)
                 .attrs({ type: "checkbox", role: "switch" })
                 .checked(filters.subagents)
                 .on("change", ({ checked }) =>

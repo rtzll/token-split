@@ -1,4 +1,5 @@
-import { Html, HtmlSubscription } from "effect/ui/html";
+import { Component } from "effect/ui";
+import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { WIDTH } from "./dots";
 import {
   clear,
@@ -14,7 +15,7 @@ import {
   type Plot,
 } from "./model";
 import { Report } from "./report";
-import { chartView } from "./view";
+import { chartView, rankingRef, subagentsRef } from "./view";
 
 function filter(s: State, report: Report, filters: Filters): State {
   const prev = focus(s, true);
@@ -28,6 +29,9 @@ function filter(s: State, report: Report, filters: Filters): State {
   }
   return { ...next, pinned: i < 0 ? null : { mode: "provider", index: i } };
 }
+const focusOn = <N extends HTMLElement>(
+  ref: Parameters<typeof HtmlCommand.focus<N, typeof Component.noop>>[0],
+) => HtmlCommand.focus(ref, () => Component.noop);
 function pin(s: State, selection: State["pinned"]): State {
   if (selection?.mode === "provider" && s.pinned?.mode === "month") {
     return {
@@ -85,6 +89,12 @@ export const Chart = Html.component({
       $.evolve({ hover: selection, pointed: pointed ?? null }),
     Pin: ($, { selection }) => pin($.model, selection),
     Close: ($) => $.evolve({ ...clear, expanded: false }),
+    ClearPin: ($) => $.set(pin($.model, null)).run(focusOn(rankingRef)),
+    ClosePanel: ($) => $.evolve({ ...clear, expanded: false }).run(focusOn(rankingRef)),
+    ShowAll: ($) =>
+      $.set(
+        filter($.model, $.props, { ...$.model.filters, metric: "all", subagents: true }),
+      ).run(focusOn(subagentsRef)),
     Resized: ($, { width }) => $.evolve({ width, pointed: null }),
     Reduced: ($, { reduced }) =>
       $.evolve({
@@ -98,8 +108,9 @@ export const Chart = Html.component({
     HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reduced) =>
       Msg.Reduced({ reduced }),
     ),
-    HtmlSubscription.onDocument("keydown", ({ key }) =>
-      key === "Escape" ? Msg.Close() : undefined,
+    // A panel that handles its own Escape marks the event as prevented.
+    HtmlSubscription.onDocument("keydown", ({ key, composing, defaultPrevented }) =>
+      key === "Escape" && !composing && !defaultPrevented ? Msg.Close() : undefined,
     ),
     moving(model, plot(props, model.filters)) &&
       HtmlSubscription.onAnimationFrame((delta) => Msg.Frame({ delta })),

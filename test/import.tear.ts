@@ -1,4 +1,5 @@
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
+import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 import { App, CopyPrompt, Msg, ReadFile } from "../src/app";
 import { maxBytes, readCsv, type Report } from "../src/report";
@@ -13,12 +14,15 @@ type Action = {
   op: "toggle" | "reset" | "file" | "finish" | "fail" | "paste" | "invalid" | "oversize" | "copy";
 };
 const open = () => Story.start(App, { report: sample, prompt });
+// Whether the last action moved focus back to the importer's button.
+const refocused = new WeakMap<ReturnType<typeof open>, boolean>();
 function observe(s: ReturnType<typeof open>) {
   return {
     active: s.model.report.rows[0][1],
     open: s.model.open,
     error: s.model.error !== null,
     reads: s.pending.filter((p) => p.command.name === ReadFile.name).length,
+    refocused: refocused.get(s) ?? false,
   };
 }
 type Snapshot = ReturnType<typeof observe>;
@@ -57,6 +61,9 @@ const viewer = host<ReturnType<typeof open>, Action, void, Snapshot>({
         s.send(Msg.Copy()).expectHas(CopyPrompt.make({ prompt })).keepPending(CopyPrompt);
         break;
     }
+    const focus = s.pending.some((p) => p.command.name === HtmlCommand.Focus.name);
+    if (focus) s.resolve(HtmlCommand.Focus, { found: true });
+    refocused.set(s, focus);
   },
 });
 
@@ -84,7 +91,7 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
     if (before.reads && op !== "copy") collect("pending read + " + op);
     if (op === "copy") {
       if (s.active !== "Sample") collect("copy after import");
-      expect(s, "copy preserves import state").toEqual(before);
+      expect(s, "copy preserves import state").toEqual({ ...before, refocused: false });
       return;
     }
     expect(s.reads, "only the latest file can complete").toEqual(op === "file" ? 1 : 0);
@@ -95,5 +102,9 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
       op === "finish" ? "File" : op === "paste" ? "Paste" : op === "reset" ? "Sample" : null;
     expect(s.active, "replace only on success or reset").toEqual(result ?? before.active);
     if (result) assert(!s.open, "close importer on success");
+    // Closing or submitting removes the focused control. A drop on a closed importer does not.
+    expect(s.refocused, "return focus to the import button").toEqual(
+      op === "reset" || (before.open && (op === "toggle" || op === "paste" || op === "finish")),
+    );
   },
 });

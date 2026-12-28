@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { Effect } from "effect";
+import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 import { Chart } from "../src/chart";
 import { DURATION } from "../src/dots";
@@ -70,5 +71,24 @@ test("a pinned month can be inspected and pinned by provider", () => {
     expect(focus(s.model, true)).toEqual({ month: 1, provider: 0 });
     s.send(Msg.Pin({ selection }));
     expect(focus(s.model, true)).toEqual({ month: 1, provider: null });
+  }).pipe(Effect.scoped, Effect.runSync);
+});
+
+test("controls that remove themselves hand focus to one that stays", () => {
+  Effect.gen(function* () {
+    const s = yield* Story.make(Chart, sample);
+    const month = { mode: "month" as const, index: 1 };
+    s.send(Msg.Pin({ selection: month }))
+      .send(Msg.ClearPin())
+      .resolve(HtmlCommand.Focus, { found: true });
+    expect([s.model.pinned, s.model.expanded]).toEqual([null, true]);
+    s.send(Msg.Pin({ selection: month }))
+      .send(Msg.ClosePanel())
+      .resolve(HtmlCommand.Focus, { found: true });
+    expect([s.model.pinned, s.model.expanded]).toEqual([null, false]);
+    s.send(Msg.Filter({ filters: { ...s.model.filters, metric: "output" } }))
+      .send(Msg.ShowAll())
+      .resolve(HtmlCommand.Focus, { found: true });
+    expect([s.model.filters.metric, s.model.filters.subagents]).toEqual(["all", true]);
   }).pipe(Effect.scoped, Effect.runSync);
 });

@@ -20,6 +20,7 @@ export const Msg = UiSchema.TaggedEnum({
   Copied: {},
   ManualCopy: {},
   ClearCopy: {},
+  CloseCopy: {},
   Choose: { file: FileSchema },
   Drag: { active: Schema.Boolean },
   Read: { text: Schema.String },
@@ -38,6 +39,14 @@ export const ReadFile = Command.make(
     ),
 );
 const promptRef = Html.ref("Setup instructions", "textarea");
+const copyRef = Html.ref("Copy prompt", "button");
+const importRef = Html.ref("Import CSV", "button");
+// Return focus to a panel's button when the focused control is about to go.
+const focusButton = (ref: typeof copyRef) => HtmlCommand.focus(ref, () => Component.noop);
+const onEscape =
+  (message: typeof Msg.Type | false) =>
+  ({ key, composing }: { key: string; composing: boolean }) =>
+    key === "Escape" && !composing && message ? message : undefined;
 export const CopyPrompt = Command.make(
   "Copy setup prompt",
   { args: { prompt: Schema.String }, mode: "switch" },
@@ -67,24 +76,29 @@ function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: stri
         ),
       h.button
         .id("copy-prompt")
+        .ref(copyRef)
         .class(copied && "copied")
         .attrs({
           title: "Copy setup instructions for your coding agent. No usage data is included.",
           "aria-live": "polite",
         })
         .on("click", Msg.Copy())
+        .on("keydown", onEscape(s.copy === "manual" && Msg.CloseCopy()), { preventDefault: true })
         .children(h.i.attr("aria-hidden", "true"), copied ? "Copied" : "Copy prompt"),
       imported && h.button.id("reset").on("click", Msg.Reset()).children("Clear data"),
       !personal &&
         h.button
           .id("import")
+          .ref(importRef)
           .attr("aria-expanded", s.open ? "true" : "false")
           .on("click", Msg.Toggle())
+          .on("keydown", onEscape(s.open && Msg.Toggle()), { preventDefault: true })
           .children(s.open ? "Cancel" : imported ? "Replace CSV" : "Import CSV"),
     ),
     s.copy === "manual" &&
       h.section
         .class("manual-copy")
+        .on("keydown", onEscape(Msg.CloseCopy()), { preventDefault: true })
         .children(
           h.div
             .class("panel-top")
@@ -92,7 +106,7 @@ function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: stri
               h.p
                 .attr("role", "status")
                 .children("Copy this text and paste it into your coding agent."),
-              h.button.on("click", Msg.ClearCopy()).children("Close"),
+              h.button.on("click", Msg.CloseCopy()).children("Close"),
             ),
           h.textarea
             .ref(promptRef)
@@ -104,6 +118,7 @@ function importer(h: Html.H<typeof Msg.Type>, s: typeof Model.Type, prompt: stri
       h.section
         .id("import-panel")
         .attr("aria-label", "Import monthly totals")
+        .on("keydown", onEscape(Msg.Toggle()), { preventDefault: true })
         .children(
           h.h2("Use your own totals"),
           h.p("Drop or choose a CSV, or paste one row per month and model."),
@@ -169,14 +184,18 @@ export const App = Html.component({
         HtmlCommand.select(promptRef, () => Component.noop),
       ),
     ClearCopy: ($) => $.evolve({ copy: "idle" }),
-    Toggle: ($) => $.evolve({ open: !$.model.open, error: null }).run(Command.interrupt(ReadFile)),
+    CloseCopy: ($) => $.evolve({ copy: "idle" }).run(focusButton(copyRef)),
+    Toggle: ($) => {
+      const next = $.evolve({ open: !$.model.open, error: null }).run(Command.interrupt(ReadFile));
+      return $.model.open ? next.run(focusButton(importRef)) : next;
+    },
     Reset: ($) =>
       $.evolve({
         report: $.props.report,
         version: $.model.version + 1,
         open: false,
         error: null,
-      }).run(Command.interrupt(ReadFile)),
+      }).run(Command.interrupt(ReadFile), focusButton(importRef)),
     Drag: ($, { active }) => $.evolve({ dragging: active }),
     Choose: ($, { file }) =>
       file.size > maxBytes
@@ -193,9 +212,14 @@ export const App = Html.component({
           note: "Monthly totals from your CSV.",
           coverage: {},
         };
-        return $.evolve({ report, version: $.model.version + 1, open: false, error: null }).run(
-          Command.interrupt(ReadFile),
-        );
+        const next = $.evolve({
+          report,
+          version: $.model.version + 1,
+          open: false,
+          error: null,
+        }).run(Command.interrupt(ReadFile));
+        // A file dropped on a closed importer leaves focus where it was.
+        return $.model.open ? next.run(focusButton(importRef)) : next;
       } catch (error) {
         return $.evolve({
           open: true,

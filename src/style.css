@@ -43,7 +43,7 @@ main { padding:max(16px,calc(50svh - 341px)) 12px 32px }
 /*standalone-end*/
 button,select,input { font:inherit; cursor:pointer; color:inherit }
 button,select { background:transparent; border:0; padding:0 }
-button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:5px }
+:is(button,select,input,textarea,summary,a):focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:5px; scroll-margin-block:8px }
 button:hover,select:hover,label.switch:hover { color:var(--ink) }
 button:disabled { cursor:default }
 button,select,label { -webkit-tap-highlight-color:transparent }
@@ -87,6 +87,8 @@ canvas { display:block; width:100%; aspect-ratio:552/300 }
   font-size:clamp(.65rem,2.7vw,.88rem); color:var(--quiet);
 }
 #bars button span { line-height:1.2 }
+/* Draw a focused column's ring above the model key. */
+#bars button:focus-visible { z-index:1 }
 #bars button.active,#legend button.active { color:var(--ink) }
 #bars button.dim,#legend button.dim { opacity:.76 }
 #bars button,#legend button { transition:opacity .15s ease }
@@ -167,7 +169,8 @@ h2 { font-size:1.15rem; letter-spacing:-.025em; font-weight:580 }
   .card,#panel { padding:1rem; border-radius:22px }
   .card { position:relative }
   .toggle button { font-size:.82rem; height:1.9rem; padding:0 .66rem }
-  .heading .picker { position:absolute; right:1.1rem; top:4rem }
+  /* Above the readout, which otherwise covers it and takes its taps. */
+  .heading .picker { position:absolute; right:1.1rem; top:4rem; z-index:1 }
   .amount { gap:.45rem }
   #badge { font-size:.8rem; padding:4px 7px; min-width:4.5em }
   #value { font-size:2.3rem }
@@ -238,7 +241,7 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 #import-panel button { background:var(--ink); color:var(--paper) }
 .file-button { position:relative; background:var(--well) }
 .file-button input { position:absolute; inset:0; width:100%; opacity:0 }
-.file-button:focus-within { outline:2px solid var(--accent) }
+.file-button:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px }
 #import-panel details { border-top:1px solid var(--line); margin-top:16px; padding-top:14px }
 #import-panel summary { cursor:pointer; font-weight:550 }
 #import-panel .prompt { color:var(--ink); margin-bottom:0 }
