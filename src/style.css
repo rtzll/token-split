@@ -215,6 +215,10 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 .drop-hint strong { color:var(--ink); font-size:1.25rem }
 .source-bar { display:flex; align-items:center; gap:4px 18px; flex-wrap:wrap; padding:0 10px; color:var(--quiet) }
 .source-bar span { margin-right:auto }
+#sound { display:flex; align-items:center; justify-content:center; gap:6px; min-height:32px; color:var(--quiet); padding:4px }
+#sound b { font-weight:500 }
+#sound:hover { color:var(--ink) }
+#sound[aria-pressed=true] { color:var(--accent) }
 #copy-prompt { display:inline-flex; align-items:center; gap:7px; padding:8px 0; min-width:8.1em; color:var(--ink); font-weight:500 }
 #copy-prompt:hover { color:var(--accent) }
 #copy-prompt i { position:relative; width:13px; height:14px }
@@ -243,20 +247,26 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 #import-panel summary { cursor:pointer; font-weight:550 }
 #import-panel .prompt { color:var(--ink); margin-bottom:0 }
 #import-panel [role=alert] { color:light-dark(#a2291b,#ffa596) }
+@media(max-width:640px) {
+  .source-bar:has(#reset) { display:grid; grid-template-columns:auto 1fr auto }
+  .source-bar:has(#reset) span { grid-column:span 2 }
+  .source-bar:has(#reset) #sound { justify-self:end; margin:0 }
+  #reset { margin:auto }
+}
 @media(max-width:540px) {
-  .source-bar { font-size:.78rem; padding:0 4px; gap:4px 12px }
-  .boot .stage { padding-top:43px }
+  #sound b { display:none }
+  #sound { min-width:32px }
+  .source-bar { font-size:.78rem; padding:0 4px; gap:4px 8px }
 }
 @media(max-width:480px) {
   footer { font-size:.76rem; padding:4px; gap:8px; flex-wrap:nowrap }
-  .source-bar:has(#reset) span { flex-basis:100% }
-  #reset { margin-left:auto }
   #import-panel { padding:16px }
   #import-panel form p { min-height:3lh }
   .boot h1 { line-height:38px }
   .loading-chart { margin:89px 0 64px }
 }
 @media(pointer:coarse) {
+  #sound { min-height:44px; min-width:44px }
   .source-bar button,#ranking,.switch,.filters select,#year,#clear,
   #import-panel button,.file-button,#import-panel summary { min-height:44px }
   .panel-top { min-height:44px }
@@ -272,10 +282,19 @@ footer a:hover { color:var(--accent); text-decoration:underline }
 @media(pointer:coarse) and (max-width:480px) {
   .heading .picker { top:4.15rem }
 }
+@media(max-width:390px) {
+  .source-bar { column-gap:6px }
+  .source-bar:not(:has(#reset)) #import { min-width:5.8em }
+}
+@media(max-width:369px) {
+  .source-bar:not(:has(#reset)) span { flex-basis:100%; line-height:1.2 }
+  /* Reserve the wrapped source label and its gap while the viewer loads. */
+  .boot .stage:before { content:""; display:block; font-size:.78rem; height:calc(1.2em + 4px) }
+  #sound { margin-right:auto }
+}
 @media(max-width:365px) {
   #import-panel button,.file-button { padding-inline:10px }
   #value { font-size:clamp(1.48rem,8vw,1.8rem) }
-  .source-bar { gap:2px 8px }
   #legend { min-height:86px; align-content:center }
   #legend:has(button:nth-child(5)) { display:flex; justify-content:center; flex-wrap:wrap; row-gap:6px }
   #legend:has(button:nth-child(5)) button { flex:0 0 33.333%; font-size:.75rem }

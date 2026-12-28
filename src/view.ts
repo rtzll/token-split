@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { Component, Mount } from "effect/ui";
 import { Canvas, Html, HtmlMount } from "effect/ui/html";
 import { Dismissal } from "effect/ui/kit";
+import { chartAudio } from "./audio";
 import { Msg, focus, targets, years, type Plot, type State } from "./model";
 import { DURATION, HEIGHT, WIDTH, modelAt, progress } from "./dots";
 import { months, palette, provider, type Group, type Metric, type Summary } from "./usage";
@@ -357,7 +358,7 @@ export function chartView(h: H, s: State, report: Report, p: Plot) {
       : f.month !== null
         ? period + " · " + filters.year
         : label + " · " + n + (n === 1 ? " model" : " models");
-  return h.div.class("chart").children(
+  return h.div.class("chart").onMount(chartAudio(s, data)).children(
     h.section
       .class("card")
       .attr("aria-label", "Token activity")

@@ -54,10 +54,10 @@ const result = await Bun.build({
 if (!result.success || result.outputs.length !== 1)
   throw new AggregateError(result.logs, "Failed to bundle the offline viewer.");
 const license = await Bun.file("node_modules/effect/LICENSE").text();
-const js = ("/*! Effect\n" + license + "*/\n" + (await result.outputs[0].text())).replace(
-  /<\/script/gi,
-  "<\\/script",
-);
+const ruido = await Bun.file("node_modules/@anaarsonist/ruido/LICENSE").text();
+const js = (
+  `/*! Effect\n${license}*/\n/*! Ruido\n${ruido}*/\n` + (await result.outputs[0].text())
+).replace(/<\/script/gi, "<\\/script");
 const parts: Record<string, string> = {
   SITE: mode === "site" ? await Bun.file("src/site.html").text() : "",
   HASH: createHash("sha256").update(js).digest("base64"),

@@ -3,18 +3,21 @@ import { Command, Component, Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlFiles } from "effect/ui/html";
 import { Dismissal, FileDrop, type FileDropRejectReason } from "effect/ui/kit";
 import { Chart } from "./chart";
+import { PageAudio } from "./audio";
 import { maxBytes, readCsv, Report } from "./report";
 
 const Model = Schema.Struct({
   report: Report,
   version: Schema.Int,
   open: Schema.Boolean,
+  sound: Schema.Boolean,
   copy: Schema.Literals(["idle", "copied", "failed"]),
   error: Schema.NullOr(Schema.String),
 });
 const FileSchema = Schema.instanceOf(File);
 export const Msg = UiSchema.TaggedEnum({
   Toggle: {},
+  ToggleSound: {},
   Reset: {},
   Copy: {},
   Copied: {},
@@ -105,6 +108,33 @@ function importer(
               : "Fictional data",
         ),
       h.button
+        .id("sound")
+        .attrs({
+          "aria-label": "Chart sounds",
+          "aria-pressed": s.sound ? "true" : "false",
+          title: `Turn ${s.sound ? "off" : "on"} chart sounds`,
+        })
+        .on("click", Msg.ToggleSound())
+        .children(
+          h.svg
+            .attrs({
+              "aria-hidden": "true",
+              width: "17",
+              height: "17",
+              viewBox: "0 0 24 24",
+              fill: "none",
+              stroke: "currentColor",
+              "stroke-width": "2",
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round",
+            })
+            .children(
+              h.path.attr("d", "M11 4 5 9H2v6h3l6 5Z"),
+              h.path.attr("d", s.sound ? "M15 8q4 4 0 8m3-11q7 7 0 14" : "m16 10 5 5m0-5-5 5"),
+            ),
+          h.b("Sound"),
+        ),
+      h.button
         .id("copy-prompt")
         .class(s.copy !== "idle" && s.copy)
         .attrs({
@@ -145,10 +175,9 @@ function importer(
                 spellcheck: "false",
                 placeholder: "month,model,tokens\n2026-01,GPT-5,24000\n2026-02,GPT-5,51000",
               }),
-              h.div.class("file-actions").children(
-                picker,
-                h.button.attr("type", "submit").children("Show chart"),
-              ),
+              h.div
+                .class("file-actions")
+                .children(picker, h.button.attr("type", "submit").children("Show chart")),
               s.error
                 ? h.p.attr("role", "alert").children(s.error)
                 : h.p("Your totals stay in this tab. Reload to clear them."),
@@ -174,10 +203,12 @@ export const App = Html.component({
     report: props.report,
     version: 0,
     open: false,
+    sound: true,
     error: null,
     copy: "idle",
   }),
   update: {
+    ToggleSound: ($) => $.evolve({ sound: !$.model.sound }),
     Copy: ($) =>
       $.evolve({ copy: "idle" }).run(
         Command.interrupt(ClearFeedback),
@@ -242,23 +273,34 @@ export const App = Html.component({
       },
       view: (drop) =>
         drop.root(h.main).children(
-          h.div.class("stage").children(
-            importer(
-              h,
-              s,
-              h.props.prompt,
-              drop.trigger(h.button).class("file-button").children("Choose CSV"),
-            ),
-            Chart(h, { key: String(s.version), props: s.report }),
-            s.report.source !== "personal" &&
-              h.footer.children(
-                h.span("Drop a CSV anywhere. Your data stays in this tab."),
-                h.a
-                  .attr("href", "https://github.com/rtzll/token-split")
-                  .attrs({ target: "_blank", rel: "noopener noreferrer" })
-                  .children("GitHub ↗"),
+          h.div
+            .class("stage")
+            .onMount(
+              PageAudio({
+                enabled: s.sound,
+                copied: s.copy === "copied",
+                open: s.open,
+                imported: s.report.source === "import",
+                version: s.version,
+              }),
+            )
+            .children(
+              importer(
+                h,
+                s,
+                h.props.prompt,
+                drop.trigger(h.button).class("file-button").children("Choose CSV"),
               ),
-          ),
+              Chart(h, { key: String(s.version), props: s.report }),
+              s.report.source !== "personal" &&
+                h.footer.children(
+                  h.span("Drop a CSV anywhere. Your data stays in this tab."),
+                  h.a
+                    .attr("href", "https://github.com/rtzll/token-split")
+                    .attrs({ target: "_blank", rel: "noopener noreferrer" })
+                    .children("GitHub ↗"),
+                ),
+            ),
           drop.dragOver &&
             h.div
               .class("drop-hint")
