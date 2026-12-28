@@ -447,11 +447,14 @@ export function chartView(h: H, s: State, report: Report, p: Plot) {
         : h.span("Monthly totals"),
     ),
     s.expanded && rankings(h, s, report, data),
-    // With no panel open, Escape lets go of a pinned or highlighted column.
-    !s.expanded &&
-      (s.pinned !== null || s.hover !== null) &&
+    // A press on the background lets go of a pinned or highlighted column, and
+    // closes the rankings it opened. An open panel handles Escape itself.
+    (s.pinned !== null || s.hover !== null) &&
       h.span.key("selection").onMount(
-        Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(Mount.map(() => Msg.Close())),
+        Dismissal.TrackDismissal({
+          reasons: s.expanded ? ["outside-press"] : ["escape-key", "outside-press"],
+          insideSelector: "button, select, input, label, a, #model-key, #panel, #import-panel",
+        }).pipe(Mount.map(() => Msg.Close())),
       ),
   );
 }
