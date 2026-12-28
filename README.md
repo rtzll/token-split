@@ -2,9 +2,11 @@
 
 [Try the demo](https://token-split.christianrotzoll.com) · [Download the offline viewer](https://github.com/rtzll/token-split/releases/latest/download/token-split.html)
 
-Explore your coding agent tokens by month, model and provider. Click December, then switch to **Provider**. Our fictional developer was “just going to try DeepSeek for the weekend.” Clear the selection with **Escape** to see who won the year.
+Explore your coding agent tokens by month, model and provider.
 
-[![A year of fictional token usage in Token Split](docs/social.png)](https://token-split.christianrotzoll.com)
+Our fictional developer was “just going to try DeepSeek for the weekend.” Check December, then switch to **Provider** to see who won the year.
+
+[![Token Split highlights December, regroups a year of sample tokens by provider and shows the breakdown by DeepSeek model.](docs/demo.gif)](https://token-split.christianrotzoll.com/)
 
 ## Make your chart with a coding agent
 
