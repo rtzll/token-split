@@ -2,7 +2,7 @@ import { Result } from "effect";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
-import { App, CopyPrompt, Msg, ReadFile } from "../src/app";
+import { App, ClearFeedback, CopyPrompt, Msg, ReadFile } from "../src/app";
 import { readCsv, type Report } from "../src/report";
 
 const csv = (name: string) => "month,model,tokens\n2026-03," + name + ",15";
@@ -11,7 +11,8 @@ const prompt = "Collect local totals";
 const file = new File([csv("File")], "report.csv", { lastModified: 0 });
 
 type Action = {
-  op: "toggle" | "reset" | "file" | "finish" | "fail" | "paste" | "invalid" | "oversize" | "copy";
+  op: "toggle" | "reset" | "file" | "finish" | "fail" | "paste" | "invalid" | "oversize"
+    | "copy" | "copied" | "denied" | "expire";
 };
 const open = () => Story.start(App, { report: sample, prompt });
 // Whether the last action moved focus back to the importer's button.
@@ -22,12 +23,15 @@ function observe(s: ReturnType<typeof open>) {
     open: s.model.open,
     error: s.model.error !== null,
     reads: s.pending.filter((p) => p.command.name === ReadFile.name).length,
+    writes: s.pending.filter((p) => p.command.name === CopyPrompt.name).length,
+    timers: s.pending.filter((p) => p.command.name === ClearFeedback.name).length,
+    feedback: s.model.copy,
     refocused: refocused.get(s) ?? false,
   };
 }
 type Snapshot = ReturnType<typeof observe>;
 
-// Leave reads in flight so Tear can interleave the next user action before completion.
+// Interleave file reads, clipboard writes and the feedback timer with more clicks.
 const viewer = host<ReturnType<typeof open>, Action, void, Snapshot>({
   open,
   observe,
@@ -60,6 +64,14 @@ const viewer = host<ReturnType<typeof open>, Action, void, Snapshot>({
       case "copy":
         s.send(Msg.Copy()).expectHas(CopyPrompt.make({ prompt })).keepPending(CopyPrompt);
         break;
+      case "copied":
+      case "denied":
+        s.resolve(CopyPrompt, op === "copied" ? Msg.Copied() : Msg.CopyFailed())
+          .keepPending(ClearFeedback);
+        break;
+      case "expire":
+        s.resolve(ClearFeedback, Msg.ClearCopy());
+        break;
     }
     const focus = s.pending.some((p) => p.command.name === HtmlCommand.Focus.name);
     if (focus) s.resolve(HtmlCommand.Focus, { found: true });
@@ -79,6 +91,8 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
     if (s.active !== "Sample") ops.push("reset");
     if (s.open) ops.push("paste", "invalid");
     if (s.reads) ops.push("finish", "fail");
+    if (s.writes) ops.push("copied", "denied");
+    if (s.timers) ops.push("expire");
     return ops.map((op) => choice({ op }, op === "file" ? 3 : 1));
   },
   act({ state, snapshots, hosts }, a) {
@@ -88,12 +102,24 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
   check({ state: { last }, snapshots: { viewer: s }, collect }) {
     if (!last) return;
     const { before, op } = last;
-    if (before.reads && op !== "copy") collect("pending read + " + op);
-    if (op === "copy") {
-      if (s.active !== "Sample") collect("copy after import");
-      expect(s, "copy preserves import state").toEqual({ ...before, refocused: false });
+    if (op === "copy" || op === "copied" || op === "denied" || op === "expire") {
+      if (op === "copy" && s.active !== "Sample") collect("copy after import");
+      if (op === "copy" && before.writes) collect("repeat while copying");
+      if (op === "copy" && before.feedback === "failed") collect("retry after denial");
+      if (before.reads) collect("clipboard during file read");
+      expect(s, "only the latest copy owns feedback and never changes the import").toEqual({
+        ...before,
+        writes: op === "copy" ? 1 : 0,
+        timers: op === "copied" || op === "denied" ? 1 : 0,
+        feedback: op === "copied" ? "copied" : op === "denied" ? "failed" : "idle",
+        refocused: false,
+      });
       return;
     }
+    if (before.reads) collect("pending read + " + op);
+    expect([s.writes, s.timers, s.feedback], "import preserves clipboard state").toEqual([
+      before.writes, before.timers, before.feedback,
+    ]);
     expect(s.reads, "only the latest file can complete").toEqual(op === "file" ? 1 : 0);
     const errors = ["invalid", "oversize", "fail"].includes(op);
     expect(s.error, "surface import errors").toEqual(errors);
