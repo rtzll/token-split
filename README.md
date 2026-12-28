@@ -46,7 +46,7 @@ For **Output only**, **Skip cache reads** and **Subagents**, see the [detailed e
 
 Switch between **Month** and **Provider** to watch the dots regroup. Hover or focus a column for a breakdown. Click or tap for exact rankings. Pin a month and choose a provider to see its models that month.
 
-Sound starts on in the live demo. Some browsers need a click or tap before the first note. Use the speaker button to mute the chart. The current offline download predates sound; build locally for the latest viewer.
+Sound starts on in the live demo. If your browser blocks the first hover, choose **Click for sound** or click a column, then sweep across the chart. Use the speaker button to mute it. The current offline download predates sound; build locally for the latest viewer.
 
 Providers appear in descending order of usage for the current year and filters. Model names determine the family, including names with a router prefix. Other families and missing labels go into **Other**. `Unlabelled` tokens count toward totals without a model rank.
 

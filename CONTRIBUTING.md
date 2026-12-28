@@ -8,6 +8,8 @@ Install Bun 1.5 and run `bun install --frozen-lockfile --ignore-scripts`. Run `b
 
 With just installed, `just stress` runs 10,000 inputs per property and 1,000 sequences of 50 actions per component. Use `just stress 42` for a different seed or run the replay command Tear prints on failure.
 
+For audio changes, try a fresh browser profile with playback muted at the device or browser-test level. Reload and hover several months before clicking. With autoplay blocked, **Click for sound** should appear. Click it once, then hover another month. Only the confirmation and the new note should play. With autoplay allowed, the first hover should play immediately. In Chromium tests, inspect the page with `Runtime.evaluate` and `userGesture: false`: ordinary Playwright evaluation can grant activation and hide the bug.
+
 ## Add a model or tool
 
 For a model family, update `src/usage.ts` and the recognition tests. For a coding tool, document which local counters to read in [the collection guide](docs/collect.md). Include an invented example covering cache accounting, duplicate messages and forks. Keep file discovery outside the viewer.
