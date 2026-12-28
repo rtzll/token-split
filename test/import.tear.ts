@@ -12,7 +12,7 @@ const file = new File([csv("File")], "report.csv", { lastModified: 0 });
 
 type Action = {
   op: "toggle" | "reset" | "file" | "finish" | "fail" | "paste" | "invalid" | "oversize"
-    | "copy" | "copied" | "denied" | "expire" | "sound";
+    | "copy" | "copied" | "denied" | "expire" | "sound" | "blocked" | "ready";
 };
 const open = () => Story.start(App, { report: sample, prompt });
 // Whether the last action moved focus back to the importer's button.
@@ -27,6 +27,7 @@ function observe(s: ReturnType<typeof open>) {
     timers: s.pending.filter((p) => p.command.name === ClearFeedback.name).length,
     feedback: s.model.copy,
     sound: s.model.sound,
+    needsGesture: s.model.needsGesture,
     refocused: refocused.get(s) ?? false,
   };
 }
@@ -40,6 +41,10 @@ const viewer = host<ReturnType<typeof open>, Action, void, Snapshot>({
     switch (op) {
       case "sound":
         s.send(Msg.ToggleSound());
+        break;
+      case "blocked":
+      case "ready":
+        s.send(Msg.PlaybackChanged({ needsGesture: op === "blocked" }));
         break;
       case "toggle":
         s.send(Msg.Toggle());
@@ -92,6 +97,7 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
   choices({ snapshots: { viewer: s } }) {
     // File drops are also possible while the importer is closed.
     const ops: Action["op"][] = ["toggle", "copy", "file", "oversize", "sound"];
+    ops.push(s.needsGesture ? "ready" : "blocked");
     if (s.active !== "Sample") ops.push("reset");
     if (s.open) ops.push("paste", "invalid");
     if (s.reads) ops.push("finish", "fail");
@@ -105,17 +111,26 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
   },
   check({ state: { last }, snapshots: { viewer: s }, collect }) {
     if (!last) {
-      assert(s.sound, "sound starts enabled");
+      assert(s.sound && !s.needsGesture, "sound starts enabled");
       return;
     }
     const { before, op } = last;
-    if (op === "sound") {
-      if (before.writes) collect("sound switch while copying");
-      expect(s, "the sound switch leaves pending work alone").toEqual({
-        ...before, sound: !before.sound, refocused: false,
+    if (op === "blocked" || op === "ready") {
+      if (!before.sound) collect("late playback result while muted");
+      expect(s, "the browser cannot override the user's mute setting").toEqual({
+        ...before, needsGesture: before.sound && op === "blocked", refocused: false,
       });
       return;
     }
+    if (op === "sound") {
+      if (before.needsGesture) collect("click for sound");
+      if (before.writes) collect("sound switch while copying");
+      expect(s, "requesting playback never mutes the chart or interrupts pending work").toEqual({
+        ...before, sound: before.needsGesture || !before.sound, refocused: false,
+      });
+      return;
+    }
+    expect(s.needsGesture, "only playback can clear the hint").toEqual(before.needsGesture);
     expect(s.sound, "imports and clipboard actions preserve mute").toEqual(before.sound);
     if (op === "copy" || op === "copied" || op === "denied" || op === "expire") {
       if (op === "copy" && s.active !== "Sample") collect("copy after import");
