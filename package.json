@@ -22,5 +22,8 @@
     "build": "bun run build.ts share && bun run build.ts site && bun run verify.ts",
     "deploy": "bun run verify.ts && cf deploy dist",
     "cf": "cf"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }
