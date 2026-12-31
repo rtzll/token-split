@@ -1,6 +1,6 @@
 # Token Split
 
-[Play the demo with sound](https://token-split.christianrotzoll.com/) · [Download the offline viewer](https://github.com/rtzll/token-split/releases/latest/download/token-split.html)
+[Play the demo with sound](https://token-split.christianrotzoll.com/)
 
 Explore your coding agent tokens by month, model and provider.
 
@@ -38,7 +38,7 @@ month,model,tokens
 2026-02,Gemini 3 Pro,3100000
 ```
 
-Use one row per calendar month and model, up to 2 MB. Use whole numbers without thousands separators. You can also name the last column `total_tokens`. Quote model names containing commas. **Clear data** or reload to return to the sample. Imports stay in memory in this tab. The [offline viewer](https://github.com/rtzll/token-split/releases/latest/download/token-split.html) works without a connection.
+Use one row per calendar month and model, up to 2 MB. Use whole numbers without thousands separators. You can also name the last column `total_tokens`. Quote model names containing commas. **Clear data** or reload to return to the sample. Imports stay in memory in this tab. For a copy that works without a connection, [build it locally](#build-locally).
 
 For **Output only**, **Skip cache reads** and **Subagents**, see the [detailed example](test/sample.csv). For each month and model, `with_delegated` includes all calls. A `main` row gives counts without subagents. Omit it for delegated-only usage. The chart chooses one scope at a time.
 
@@ -46,7 +46,7 @@ For **Output only**, **Skip cache reads** and **Subagents**, see the [detailed e
 
 Switch between **Month** and **Provider** to watch the dots regroup. Hover or focus a column for a breakdown. Click or tap for exact rankings. Pin a month and choose a provider to see its models that month.
 
-Sound starts on in the live demo. If your browser blocks the first hover, choose **Click for sound** or click a column, then sweep across the chart. Use the speaker button to mute it. The current offline download predates sound; build locally for the latest viewer.
+Sound starts on in the live demo. If your browser blocks the first hover, choose **Click for sound** or click a column, then sweep across the chart. Use the speaker button to mute it.
 
 Providers appear in descending order of usage for the current year and filters. Model names determine the family, including names with a router prefix. Other families and missing labels go into **Other**. `Unlabelled` tokens count toward totals without a model rank.
 
@@ -62,7 +62,7 @@ bun run check
 bun run build
 ```
 
-- **Share** `share/token-split.html` to send the fictional example. Only the three checked files in `dist/` go to the demo site.
+- **Share** `share/token-split.html` to send the fictional example. It works offline. Only the three checked files in `dist/` go to the demo site.
 - **Keep private** the `index.html` produced by `bun run build.ts personal .local/usage.csv`. This file embeds your counts.
 - **Contribute** using the [development guide](CONTRIBUTING.md). The optional `just` recipes also cover stress tests, artwork and packaging.
 

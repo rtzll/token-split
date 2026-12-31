@@ -17,5 +17,5 @@ For a model family, update `src/usage.ts` and the recognition tests. For a codin
 ## Maintainers
 
 - Run `just social` with Inter Display and librsvg to redraw the 1280 × 640 card from the sample. Review changes to the fictional CSV and artwork before updating the approved digests in `verify.ts`.
-- Run `just source` with zip installed to prepare the offline bundle. A release attaches the standalone viewer and the source bundle.
+- Run `just source` with zip installed to prepare the offline bundle.
 - Run `just dry-run` to inspect the Cloudflare target and assets. Workers Builds runs `bun run build` and `bun run deploy` on main. GitHub Actions only runs checks.
