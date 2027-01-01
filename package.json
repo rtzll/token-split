@@ -21,7 +21,10 @@
   "repository": "github:rtzll/token-split",
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "check": "tsc --noEmit && PBT_SEED=23 bun test && bun run --bun tear test test/*.tear.ts --seed 23 --runs 100",
+    "fmt": "oxfmt --write .",
+    "lint": "oxlint --type-aware --deny-warnings .",
+    "test": "PBT_SEED=23 bun test && bun run --bun tear test test/*.tear.ts --seed 23 --runs 100",
+    "check": "oxfmt --check . && bun run lint && tsc --noEmit && bun run test",
     "build": "bun run build.ts share && bun run build.ts site && bun run verify.ts",
     "deploy": "bun run verify.ts && cf deploy dist",
     "cf": "cf"

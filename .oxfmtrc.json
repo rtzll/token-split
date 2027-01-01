@@ -1,0 +1,4 @@
+{
+  "sortPackageJson": false,
+  "ignorePatterns": ["src/page.html", "src/site.html", "src/style.css"]
+}
