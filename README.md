@@ -54,7 +54,7 @@ Each month rounds to the nearest dot. Providers divide those dots by largest rem
 
 ## Build locally
 
-With [Bun](https://bun.sh) 1.5 installed, run the following commands.
+Install [Bun](https://bun.sh) 1.5.0. With [just](https://just.systems/), run `just setup` and `just check` to test and build the fictional example. `just run` serves it at [localhost:5173](http://127.0.0.1:5173/) using Python 3. You can also build without just:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -63,7 +63,7 @@ bun run build
 ```
 
 - **Share** `share/token-split.html` to send the fictional example. It works offline. Only the three checked files in `dist/` go to the demo site.
-- **Keep private** the `index.html` produced by `bun run build.ts personal .local/usage.csv`. This file embeds your counts.
+- **Keep private** the `index.html` produced by `just personal` or `bun run build.ts personal .local/usage.csv`. This file embeds your counts.
 - **Contribute** using the [development guide](CONTRIBUTING.md). The optional `just` recipes also cover stress tests, artwork and packaging.
 
 ## Credits and license
