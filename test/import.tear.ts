@@ -129,14 +129,18 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
     state.last = { before: snapshots.viewer, op: a.op };
     hosts.viewer.send(a);
   },
-  check({ state: { last }, snapshots: { viewer: s }, collect }) {
+  check(ctx) {
+    const {
+      state: { last },
+      snapshots: { viewer: s },
+    } = ctx;
     if (!last) {
       assert(s.sound && !s.needsGesture, "sound starts enabled");
       return;
     }
     const { before, op } = last;
     if (op === "blocked" || op === "ready") {
-      if (!before.sound) collect("late playback result while muted");
+      if (!before.sound) ctx.collect("late playback result while muted");
       expect(s, "the browser cannot override the user's mute setting").toEqual({
         ...before,
         needsGesture: before.sound && op === "blocked",
@@ -145,8 +149,8 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
       return;
     }
     if (op === "sound") {
-      if (before.needsGesture) collect("click for sound");
-      if (before.writes) collect("sound switch while copying");
+      if (before.needsGesture) ctx.collect("click for sound");
+      if (before.writes) ctx.collect("sound switch while copying");
       expect(s, "requesting playback never mutes the chart or interrupts pending work").toEqual({
         ...before,
         sound: before.needsGesture || !before.sound,
@@ -157,10 +161,10 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
     expect(s.needsGesture, "only playback can clear the hint").toEqual(before.needsGesture);
     expect(s.sound, "imports and clipboard actions preserve mute").toEqual(before.sound);
     if (op === "copy" || op === "copied" || op === "denied" || op === "expire") {
-      if (op === "copy" && s.active !== "Sample") collect("copy after import");
-      if (op === "copy" && before.writes) collect("repeat while copying");
-      if (op === "copy" && before.feedback === "failed") collect("retry after denial");
-      if (before.reads) collect("clipboard during file read");
+      if (op === "copy" && s.active !== "Sample") ctx.collect("copy after import");
+      if (op === "copy" && before.writes) ctx.collect("repeat while copying");
+      if (op === "copy" && before.feedback === "failed") ctx.collect("retry after denial");
+      if (before.reads) ctx.collect("clipboard during file read");
       expect(s, "only the latest copy owns feedback and never changes the import").toEqual({
         ...before,
         writes: op === "copy" ? 1 : 0,
@@ -170,7 +174,7 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
       });
       return;
     }
-    if (before.reads) collect("pending read + " + op);
+    if (before.reads) ctx.collect("pending read + " + op);
     expect([s.writes, s.timers, s.feedback], "import preserves clipboard state").toEqual([
       before.writes,
       before.timers,

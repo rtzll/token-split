@@ -113,13 +113,17 @@ export default test<Action, { last: Previous | null }, { chart: typeof chart }>(
     state.last = { before: snapshots.chart, action };
     hosts.chart.send(action);
   },
-  check({ state: { last }, snapshots: { chart: s }, collect }) {
+  check(ctx) {
+    const {
+      state: { last },
+      snapshots: { chart: s },
+    } = ctx;
     if (!last) return;
     const { before, action } = last;
     const pin = [s.month, s.provider];
-    if (s.month !== null && s.provider !== null) collect("provider within month");
-    if (!s.providers.length) collect("empty chart");
-    if (s.time > 0 && s.time < DURATION) collect("mid-animation");
+    if (s.month !== null && s.provider !== null) ctx.collect("provider within month");
+    if (!s.providers.length) ctx.collect("empty chart");
+    if (s.time > 0 && s.time < DURATION) ctx.collect("mid-animation");
     if (s.reduced)
       expect(s.time, "reduced motion snaps to endpoint").toEqual(s.mode === "month" ? 0 : DURATION);
     assert(s.time >= 0 && s.time <= DURATION, "bounded transition");
@@ -145,7 +149,7 @@ export default test<Action, { last: Previous | null }, { chart: typeof chart }>(
           before.provider &&
           s.providers.indexOf(before.provider) !== before.providers.indexOf(before.provider)
         )
-          collect("pinned provider moved or disappeared");
+          ctx.collect("pinned provider moved or disappeared");
         expect(s.provider, "follow provider by name").toEqual(
           before.provider && s.providers.includes(before.provider) ? before.provider : null,
         );
