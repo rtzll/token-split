@@ -48,7 +48,7 @@ const focusImport = () => HtmlCommand.focus(importRef, () => Component.noop);
 const dismissal = Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(
   Mount.map(() => Msg.Dismiss({ refocus: !!document.activeElement?.closest("#import-panel") })),
 );
-const rejections: Record<typeof FileDropRejectReason.Type, string> = {
+const rejections: Record<FileDropRejectReason, string> = {
   "too-many-files": "Drop one CSV file at a time.",
   "invalid-type": "Choose a .csv file.",
   "file-too-large": "Use a monthly summary under 2 MB.",
@@ -82,9 +82,10 @@ export const CopyPrompt = Command.make(
   "Copy setup prompt",
   { args: { prompt: Schema.String }, mode: "switch" },
   ({ prompt }) =>
-    Effect.tryPromise((signal) => copyPrompt(prompt, signal)).pipe(
-      Effect.match({ onSuccess: () => Msg.Copied(), onFailure: () => Msg.CopyFailed() }),
-    ),
+    Effect.tryPromise({
+      try: (signal) => copyPrompt(prompt, signal),
+      catch: () => Msg.CopyFailed(),
+    }).pipe(Effect.match({ onSuccess: () => Msg.Copied(), onFailure: (failed) => failed })),
 );
 export const ClearFeedback = Command.make("Clear copy feedback", { args: {}, mode: "switch" }, () =>
   Effect.sleep("1200 millis").pipe(Effect.as(Msg.ClearCopy())),

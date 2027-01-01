@@ -16,9 +16,10 @@ export const maxBytes = 2 * 1024 * 1024;
 const detail = ["input_excluding_cache_reads", "cache_reads", "output_including_reasoning"];
 const full = ["scope", "month", "model", "total_tokens", "without_cache_reads", ...detail];
 
-export class ReportError extends Schema.TaggedError<ReportError>()("ReportError", {
-  message: Schema.String,
-}) {}
+export class ReportError extends Schema.TaggedError<
+  ReportError,
+  { readonly brand: unique symbol }
+>()("ReportError", { message: Schema.String }) {}
 const fail = (message: string) => Effect.fail(new ReportError({ message }));
 
 // One physical line per record. Cells are trimmed.
