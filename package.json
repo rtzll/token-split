@@ -23,7 +23,7 @@
   "packageManager": "bun@1.5.0",
   "scripts": {
     "fmt": "oxfmt --write .",
-    "lint": "oxlint --type-aware --deny-warnings .",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings .",
     "test": "PBT_SEED=23 bun test && bun run --bun tear test test/*.tear.ts --seed 23 --runs 100",
     "check": "oxfmt --check . && bun run lint && tsc --noEmit && bun run test",
     "build": "bun run build.ts share && bun run build.ts site && bun run verify.ts",

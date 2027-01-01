@@ -58,5 +58,5 @@ dry-run: site
 
 # Package the viewer, instructions and complete source for offline use.
 source: site
-    zip -Xq - .gitignore .oxfmtrc.json LICENSE README.md CONTRIBUTING.md docs/collect.md docs/demo.gif docs/social.png package.json bun.lock tsconfig.json justfile build.ts verify.ts cloudflare.config.ts social.ts src/favicon.svg src/page.html src/site.html src/style.css src/app.ts src/audio.ts src/sounds.ts src/chart.ts src/dots.ts src/main.ts src/model.ts src/report.ts src/usage.ts src/view.ts test/chart.tear.ts test/chart.test.ts test/focus.test.ts test/import.tear.ts test/properties.test.ts test/report.test.ts test/usage.test.ts test/sample.csv > share/token-split-source.zip
+    zip -Xq - .gitignore .oxfmtrc.json .oxlintrc.json LICENSE README.md CONTRIBUTING.md docs/collect.md docs/demo.gif docs/social.png package.json bun.lock tsconfig.json justfile build.ts verify.ts cloudflare.config.ts social.ts src/favicon.svg src/page.html src/site.html src/style.css src/app.ts src/audio.ts src/sounds.ts src/chart.ts src/dots.ts src/main.ts src/model.ts src/report.ts src/usage.ts src/view.ts test/chart.tear.ts test/chart.test.ts test/focus.test.ts test/import.tear.ts test/properties.test.ts test/report.test.ts test/usage.test.ts test/sample.csv > share/token-split-source.zip
     zip -Xqj share/token-split-source.zip share/token-split.html
