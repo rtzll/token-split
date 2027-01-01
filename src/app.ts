@@ -112,7 +112,9 @@ function importer(
         ),
       h.button
         .id("sound")
-        .onMount(Playback().pipe(Mount.map((needsGesture) => Msg.PlaybackChanged({ needsGesture }))))
+        .onMount(
+          Playback().pipe(Mount.map((needsGesture) => Msg.PlaybackChanged({ needsGesture }))),
+        )
         .class(s.needsGesture && "blocked")
         .attrs({
           "aria-label": s.needsGesture ? "Click for sound" : "Chart sounds",

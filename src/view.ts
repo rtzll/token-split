@@ -141,40 +141,38 @@ function graph(h: H, s: State, p: Plot) {
     const current = f[mode] === index;
     const inspect = Msg.Inspect({ selection }),
       leave = Msg.Inspect({ selection: null });
-    return (
-      h.button
-        .key(mode + index)
-        .attrs({
-          "data-group": mode,
-          "data-i": String(index),
-          "aria-label": `${name}, ${scope}, ${format(count)} tokens, ${percent(count, total)}. Show model rankings`,
-          "aria-controls": "panel",
-          "aria-pressed": fixed[mode] === index ? "true" : "false",
-          "aria-describedby": key && current ? "model-key" : undefined,
-        })
-        .disabled(byMonth && !count)
-        .class(current && "active", f[mode] !== null && !current && "dim")
-        // Waiting for movement avoids a spurious hover when a form closes over the chart.
-        .on("pointermove", ({ pointerType, x, y }) => {
-          if (pointerType !== "mouse" || (byMonth && !count)) return;
-          let pointed: string | undefined;
-          if (!legend && mode === "provider") {
-            const rect = document.querySelector("canvas")!.getBoundingClientRect();
-            pointed = modelAt(
-              scene.batches,
-              index,
-              ((x - rect.left) * WIDTH) / rect.width,
-              ((y - rect.top) * HEIGHT) / rect.height,
-            )?.name;
-          }
-          if (current && (pointed ?? null) === s.pointed) return;
-          return Msg.Inspect({ selection, pointed });
-        })
-        .on("pointerleave", ({ pointerType }) => (pointerType === "mouse" ? leave : undefined))
-        .on("focus", ({ focusVisible }) => (focusVisible ? inspect : undefined))
-        .on("blur", leave)
-        .on("click", Msg.Pin({ selection }))
-    );
+    return h.button
+      .key(mode + index)
+      .attrs({
+        "data-group": mode,
+        "data-i": String(index),
+        "aria-label": `${name}, ${scope}, ${format(count)} tokens, ${percent(count, total)}. Show model rankings`,
+        "aria-controls": "panel",
+        "aria-pressed": fixed[mode] === index ? "true" : "false",
+        "aria-describedby": key && current ? "model-key" : undefined,
+      })
+      .disabled(byMonth && !count)
+      .class(current && "active", f[mode] !== null && !current && "dim")
+      // Waiting for movement avoids a spurious hover when a form closes over the chart.
+      .on("pointermove", ({ pointerType, x, y }) => {
+        if (pointerType !== "mouse" || (byMonth && !count)) return;
+        let pointed: string | undefined;
+        if (!legend && mode === "provider") {
+          const rect = document.querySelector("canvas")!.getBoundingClientRect();
+          pointed = modelAt(
+            scene.batches,
+            index,
+            ((x - rect.left) * WIDTH) / rect.width,
+            ((y - rect.top) * HEIGHT) / rect.height,
+          )?.name;
+        }
+        if (current && (pointed ?? null) === s.pointed) return;
+        return Msg.Inspect({ selection, pointed });
+      })
+      .on("pointerleave", ({ pointerType }) => (pointerType === "mouse" ? leave : undefined))
+      .on("focus", ({ focusVisible }) => (focusVisible ? inspect : undefined))
+      .on("blur", leave)
+      .on("click", Msg.Pin({ selection }));
   };
   return h.div.class("graph").children(
     h.div
@@ -248,20 +246,16 @@ function rankings(h: H, s: State, report: Report, data: Summary) {
     .attr("aria-label", "Ranked models")
     .onMount(
       Dismissal.TrackDismissal({ reasons: ["escape-key"] }).pipe(
-        Mount.map(() =>
-          Msg.ClosePanel({ refocus: !!document.activeElement?.closest("#panel") }),
-        ),
+        Mount.map(() => Msg.ClosePanel({ refocus: !!document.activeElement?.closest("#panel") })),
       ),
     )
     .children(
-      h.div.class("panel-top").children(
-        h.h2.id("rank-title").children(period + " · " + (group?.name ?? "Models")),
-        s.pinned &&
-          h.button
-            .id("clear")
-            .on("click", Msg.ClearPin())
-            .children("Full year"),
-      ),
+      h.div
+        .class("panel-top")
+        .children(
+          h.h2.id("rank-title").children(period + " · " + (group?.name ?? "Models")),
+          s.pinned && h.button.id("clear").on("click", Msg.ClearPin()).children("Full year"),
+        ),
       h.p
         .id("exact")
         .onMount(RevealRankings({ pinned: !!s.pinned }))
@@ -328,10 +322,7 @@ function emptyChart(h: H, filters: State["filters"], report: Report) {
         .children(
           reset ? "No tokens match these filters." : "No usage recorded for " + filters.year + ".",
         ),
-      reset &&
-        h.button
-          .on("click", Msg.ShowAll())
-          .children("Show all tokens"),
+      reset && h.button.on("click", Msg.ShowAll()).children("Show all tokens"),
     );
 }
 
@@ -358,104 +349,110 @@ export function chartView(h: H, s: State, report: Report, p: Plot) {
       : f.month !== null
         ? period + " · " + filters.year
         : label + " · " + n + (n === 1 ? " model" : " models");
-  return h.div.class("chart").onMount(chartAudio(s, data)).children(
-    h.section
-      .class("card")
-      .attr("aria-label", "Token activity")
-      .children(
-        h.header(
-          h.div.class("heading").children(
-            h.h1("Token Split"),
-            h.label.class("picker").children(
-              h.select
-                .id("year")
-                .attr("aria-label", "Year")
-                .value(filters.year)
-                .on("change", ({ value }) => Msg.Filter({ filters: { ...filters, year: value } }))
-                .children(years(report).map((y) => h.option.key(y).attr("value", y).children(y))),
-            ),
-          ),
-          h.div
-            .class("toggle", s.mode === "provider" && "provider")
-            .attrs({ role: "group", "aria-label": "Group tokens by" })
-            .children(
-              (["month", "provider"] as const).map((mode) =>
-                h.button
-                  .key(mode)
-                  .attrs({ "data-mode": mode, "aria-pressed": s.mode === mode ? "true" : "false" })
-                  .on("click", Msg.Mode({ mode }))
-                  .children(mode === "month" ? "Month" : "Provider"),
+  return h.div
+    .class("chart")
+    .onMount(chartAudio(s, data))
+    .children(
+      h.section
+        .class("card")
+        .attr("aria-label", "Token activity")
+        .children(
+          h.header(
+            h.div.class("heading").children(
+              h.h1("Token Split"),
+              h.label.class("picker").children(
+                h.select
+                  .id("year")
+                  .attr("aria-label", "Year")
+                  .value(filters.year)
+                  .on("change", ({ value }) => Msg.Filter({ filters: { ...filters, year: value } }))
+                  .children(years(report).map((y) => h.option.key(y).attr("value", y).children(y))),
               ),
             ),
-        ),
-        h.div.class("readout").children(
-          h.div.attrs({ "aria-live": "polite", "aria-atomic": "true" }).children(
-            h.div.class("amount").children(
-              h.strong
-                .id("value")
-                .attr("title", format(f.count) + " tokens")
-                .children(f.count ? compact(f.count) : "—"),
-              (f.month !== null || f.group !== null) &&
-                f.count > 0 &&
-                h.span.id("badge").children(percent(f.count, f.group ? f.total : data.total)),
-            ),
-            h.p.id("caption").children(caption),
-          ),
-          data.total > 0 &&
-            h.span
-              .id("unit")
+            h.div
+              .class("toggle", s.mode === "provider" && "provider")
+              .attrs({ role: "group", "aria-label": "Group tokens by" })
               .children(
-                "1 dot ≈ " + compact(scene.unit) + (scene.unit === 1 ? " token" : " tokens"),
+                (["month", "provider"] as const).map((mode) =>
+                  h.button
+                    .key(mode)
+                    .attrs({
+                      "data-mode": mode,
+                      "aria-pressed": s.mode === mode ? "true" : "false",
+                    })
+                    .on("click", Msg.Mode({ mode }))
+                    .children(mode === "month" ? "Month" : "Provider"),
+                ),
               ),
-        ),
-        data.total ? graph(h, s, p) : emptyChart(h, filters, report),
-      ),
-    h.div.class("controls").children(
-      h.button
-        .id("ranking")
-        .ref(rankingRef)
-        .attrs({ "aria-controls": "panel", "aria-expanded": s.expanded ? "true" : "false" })
-        .on("click", s.expanded ? Msg.Close() : Msg.Pin({ selection: null }))
-        .children("Rankings", h.i()),
-      report.detailed
-        ? h.div.class("filters").children(
-            h.label.class("picker").children(
-              h.select
-                .id("metric")
-                .attr("aria-label", "Token metric")
-                .value(filters.metric)
-                .on("change", ({ value }) =>
-                  Msg.Filter({ filters: { ...filters, metric: value as Metric } }),
-                )
+          ),
+          h.div.class("readout").children(
+            h.div.attrs({ "aria-live": "polite", "aria-atomic": "true" }).children(
+              h.div.class("amount").children(
+                h.strong
+                  .id("value")
+                  .attr("title", format(f.count) + " tokens")
+                  .children(f.count ? compact(f.count) : "—"),
+                (f.month !== null || f.group !== null) &&
+                  f.count > 0 &&
+                  h.span.id("badge").children(percent(f.count, f.group ? f.total : data.total)),
+              ),
+              h.p.id("caption").children(caption),
+            ),
+            data.total > 0 &&
+              h.span
+                .id("unit")
                 .children(
-                  h.option.attr("value", "all").children("All tokens"),
-                  h.option.attr("value", "uncached").children("Skip cache reads"),
-                  h.option.attr("value", "output").children("Output only"),
+                  "1 dot ≈ " + compact(scene.unit) + (scene.unit === 1 ? " token" : " tokens"),
                 ),
-            ),
-            h.label.class("switch").children(
-              h.input
-                .id("subagents")
-                .ref(subagentsRef)
-                .attrs({ type: "checkbox", role: "switch" })
-                .checked(filters.subagents)
-                .on("change", ({ checked }) =>
-                  Msg.Filter({ filters: { ...filters, subagents: checked } }),
-                ),
-              "Subagents",
-            ),
-          )
-        : h.span("Monthly totals"),
-    ),
-    s.expanded && rankings(h, s, report, data),
-    // A press on the background lets go of a pinned or highlighted column, and
-    // closes the rankings it opened. An open panel handles Escape itself.
-    (s.pinned !== null || s.hover !== null) &&
-      h.span.key("selection").onMount(
-        Dismissal.TrackDismissal({
-          reasons: s.expanded ? ["outside-press"] : ["escape-key", "outside-press"],
-          insideSelector: "button, select, input, label, a, #model-key, #panel, #import-panel",
-        }).pipe(Mount.map(() => Msg.Close())),
+          ),
+          data.total ? graph(h, s, p) : emptyChart(h, filters, report),
+        ),
+      h.div.class("controls").children(
+        h.button
+          .id("ranking")
+          .ref(rankingRef)
+          .attrs({ "aria-controls": "panel", "aria-expanded": s.expanded ? "true" : "false" })
+          .on("click", s.expanded ? Msg.Close() : Msg.Pin({ selection: null }))
+          .children("Rankings", h.i()),
+        report.detailed
+          ? h.div.class("filters").children(
+              h.label.class("picker").children(
+                h.select
+                  .id("metric")
+                  .attr("aria-label", "Token metric")
+                  .value(filters.metric)
+                  .on("change", ({ value }) =>
+                    Msg.Filter({ filters: { ...filters, metric: value as Metric } }),
+                  )
+                  .children(
+                    h.option.attr("value", "all").children("All tokens"),
+                    h.option.attr("value", "uncached").children("Skip cache reads"),
+                    h.option.attr("value", "output").children("Output only"),
+                  ),
+              ),
+              h.label.class("switch").children(
+                h.input
+                  .id("subagents")
+                  .ref(subagentsRef)
+                  .attrs({ type: "checkbox", role: "switch" })
+                  .checked(filters.subagents)
+                  .on("change", ({ checked }) =>
+                    Msg.Filter({ filters: { ...filters, subagents: checked } }),
+                  ),
+                "Subagents",
+              ),
+            )
+          : h.span("Monthly totals"),
       ),
-  );
+      s.expanded && rankings(h, s, report, data),
+      // A press on the background lets go of a pinned or highlighted column, and
+      // closes the rankings it opened. An open panel handles Escape itself.
+      (s.pinned !== null || s.hover !== null) &&
+        h.span.key("selection").onMount(
+          Dismissal.TrackDismissal({
+            reasons: s.expanded ? ["outside-press"] : ["escape-key", "outside-press"],
+            insideSelector: "button, select, input, label, a, #model-key, #panel, #import-panel",
+          }).pipe(Mount.map(() => Msg.Close())),
+        ),
+    );
 }

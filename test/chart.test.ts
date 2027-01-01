@@ -20,9 +20,11 @@ const sample: Report = {
   source: "sample",
   coverage: {},
   note: "",
-  ...Result.getOrThrow(readCsv(
-    "month,model,tokens\n2026-02,GPT-Demo,400\n2026-02,GPT-Small,100\n2026-02,Claude Demo,50\n2025-03,Claude Demo,50\n2025-03,GPT-Demo,20",
-  )),
+  ...Result.getOrThrow(
+    readCsv(
+      "month,model,tokens\n2026-02,GPT-Demo,400\n2026-02,GPT-Small,100\n2026-02,Claude Demo,50\n2025-03,Claude Demo,50\n2025-03,GPT-Demo,20",
+    ),
+  ),
 };
 test("EffectUI keeps model highlights out of dot geometry and follows providers through sorting", () => {
   Effect.gen(function* () {

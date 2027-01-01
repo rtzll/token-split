@@ -72,7 +72,9 @@ propTest(
   property(count, (n) => {
     const simple = "month,model,tokens\n2026-01,GPT-X,1\n";
     for (const bad of ["-" + (n + 1), n + ".1", n + "e1", n + ",0"]) {
-      expect(Result.isFailure(readCsv(simple + "2026-02,GPT-X," + bad)), "invalid number").toBe(true);
+      expect(Result.isFailure(readCsv(simple + "2026-02,GPT-X," + bad)), "invalid number").toBe(
+        true,
+      );
     }
     expect(Result.isFailure(readCsv(simple + "2026-01,GPT-X," + n)), "duplicate").toBe(true);
     const row = (scope: string, input: number, cache: number) =>

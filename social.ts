@@ -28,7 +28,9 @@ const labels = months.map(
   (name, i) => `<text x="${center(i)}" y="578" text-anchor="middle">${name.slice(0, 3)}</text>`,
 );
 
-await Bun.write(Bun.stdout, `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640">
+await Bun.write(
+  Bun.stdout,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640">
   <rect width="1280" height="640" fill="#0d1117"/>
   <g transform="translate(78 67) scale(2.625)">${icon}</g>
   <g font-family="Inter Display, sans-serif">
@@ -36,4 +38,5 @@ await Bun.write(Bun.stdout, `<svg xmlns="http://www.w3.org/2000/svg" width="1280
     <g font-size="26" font-weight="500" fill="#b8c2d0">${labels.join("")}</g>
   </g>
   ${circles.join("")}
-</svg>`);
+</svg>`,
+);

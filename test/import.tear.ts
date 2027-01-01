@@ -6,13 +6,32 @@ import { App, ClearFeedback, CopyPrompt, Msg, ReadFile } from "../src/app";
 import { readCsv, type Report } from "../src/report";
 
 const csv = (name: string) => "month,model,tokens\n2026-03," + name + ",15";
-const sample: Report = { ...Result.getOrThrow(readCsv(csv("Sample"))), source: "sample", coverage: {}, note: "" };
+const sample: Report = {
+  ...Result.getOrThrow(readCsv(csv("Sample"))),
+  source: "sample",
+  coverage: {},
+  note: "",
+};
 const prompt = "Collect local totals";
 const file = new File([csv("File")], "report.csv", { lastModified: 0 });
 
 type Action = {
-  op: "toggle" | "reset" | "file" | "finish" | "fail" | "paste" | "invalid" | "oversize"
-    | "copy" | "copied" | "denied" | "expire" | "sound" | "blocked" | "ready";
+  op:
+    | "toggle"
+    | "reset"
+    | "file"
+    | "finish"
+    | "fail"
+    | "paste"
+    | "invalid"
+    | "oversize"
+    | "copy"
+    | "copied"
+    | "denied"
+    | "expire"
+    | "sound"
+    | "blocked"
+    | "ready";
 };
 const open = () => Story.start(App, { report: sample, prompt });
 // Whether the last action moved focus back to the importer's button.
@@ -75,8 +94,9 @@ const viewer = host<ReturnType<typeof open>, Action, void, Snapshot>({
         break;
       case "copied":
       case "denied":
-        s.resolve(CopyPrompt, op === "copied" ? Msg.Copied() : Msg.CopyFailed())
-          .keepPending(ClearFeedback);
+        s.resolve(CopyPrompt, op === "copied" ? Msg.Copied() : Msg.CopyFailed()).keepPending(
+          ClearFeedback,
+        );
         break;
       case "expire":
         s.resolve(ClearFeedback, Msg.ClearCopy());
@@ -118,7 +138,9 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
     if (op === "blocked" || op === "ready") {
       if (!before.sound) collect("late playback result while muted");
       expect(s, "the browser cannot override the user's mute setting").toEqual({
-        ...before, needsGesture: before.sound && op === "blocked", refocused: false,
+        ...before,
+        needsGesture: before.sound && op === "blocked",
+        refocused: false,
       });
       return;
     }
@@ -126,7 +148,9 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
       if (before.needsGesture) collect("click for sound");
       if (before.writes) collect("sound switch while copying");
       expect(s, "requesting playback never mutes the chart or interrupts pending work").toEqual({
-        ...before, sound: before.needsGesture || !before.sound, refocused: false,
+        ...before,
+        sound: before.needsGesture || !before.sound,
+        refocused: false,
       });
       return;
     }
@@ -148,7 +172,9 @@ export default test<Action, { last: Previous | null }, { viewer: typeof viewer }
     }
     if (before.reads) collect("pending read + " + op);
     expect([s.writes, s.timers, s.feedback], "import preserves clipboard state").toEqual([
-      before.writes, before.timers, before.feedback,
+      before.writes,
+      before.timers,
+      before.feedback,
     ]);
     expect(s.reads, "only the latest file can complete").toEqual(op === "file" ? 1 : 0);
     const errors = ["invalid", "oversize", "fail"].includes(op);

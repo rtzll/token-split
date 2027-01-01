@@ -183,7 +183,11 @@ const ChartAudio = Mount.make(
               if (entered) play(sounds[mode], { pitch, pan });
               // A quick sweep cancels a pending note before the thin band sounds.
               if (next.model >= 0 && (entered || next.model !== old.model)) {
-                model = play(sounds.model, { pitch: degree(1 - next.model / 8), pan, delay: 0.075 });
+                model = play(sounds.model, {
+                  pitch: degree(1 - next.model / 8),
+                  pan,
+                  delay: 0.075,
+                });
               }
             };
             const check = firstHover.get(node.ownerDocument);

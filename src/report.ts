@@ -65,8 +65,7 @@ const parse = Effect.fnUntraced(function* (text: string) {
       return yield* failLine("Column count differs from the header.");
     const month = get("month"),
       model = get("model");
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
-      return yield* failLine("Use a month like 2026-03.");
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return yield* failLine("Use a month like 2026-03.");
     if (!model || model.length > 120)
       return yield* failLine("Use a model name of 1–120 characters.");
     const count = (name: string) => {
@@ -77,8 +76,7 @@ const parse = Effect.fnUntraced(function* (text: string) {
     };
     const tokens = yield* count(header.includes("tokens") ? "tokens" : "total_tokens");
     const scope = detailed ? get("scope") : "with_delegated";
-    if (scope !== "main" && scope !== "with_delegated")
-      return yield* failLine("Unknown scope.");
+    if (scope !== "main" && scope !== "with_delegated") return yield* failLine("Unknown scope.");
     const amounts: Amounts = detailed
       ? [yield* count(detail[0]), yield* count(detail[1]), yield* count(detail[2])]
       : [tokens, 0, 0];

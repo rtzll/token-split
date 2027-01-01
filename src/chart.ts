@@ -95,9 +95,9 @@ export const Chart = Html.component({
       return refocus ? next.run(focusOn(rankingRef)) : next;
     },
     ShowAll: ($) =>
-      $.set(
-        filter($.model, $.props, { ...$.model.filters, metric: "all", subagents: true }),
-      ).run(focusOn(subagentsRef)),
+      $.set(filter($.model, $.props, { ...$.model.filters, metric: "all", subagents: true })).run(
+        focusOn(subagentsRef),
+      ),
     Resized: ($, { width }) => $.evolve({ width, pointed: null }),
     Reduced: ($, { reduced }) =>
       $.evolve({
