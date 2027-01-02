@@ -11,6 +11,7 @@ export const Report = Schema.Struct({
   coverage: Schema.Record(Schema.String, Schema.String),
 });
 export type Report = typeof Report.Type;
+export const decodeReport = Schema.decodeUnknownSync(Schema.fromJsonString(Report));
 
 export const maxBytes = 2 * 1024 * 1024;
 const detail = ["input_excluding_cache_reads", "cache_reads", "output_including_reasoning"];

@@ -70,7 +70,7 @@ const parts: Record<string, string> = {
 };
 const html = (await Bun.file("src/page.html").text()).replace(
   /\/\*(SITE|HASH|ICON|CSS|DATA|JS)\*\//g,
-  (_, name) => parts[name],
+  (_, name: string) => parts[name],
 );
 if (mode === "site") {
   await Bun.write("dist/social.png", Bun.file("docs/social.png"));

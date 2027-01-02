@@ -2,7 +2,7 @@ import { Result } from "effect";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
-import { readCsv } from "./src/report";
+import { decodeReport, readCsv } from "./src/report";
 
 // Review any replacement sample and artwork explicitly before releasing them.
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -31,7 +31,7 @@ assert(
 );
 const payload = offline.match(/<script type="application\/json" id="usage">(.+?)<\/script>/)?.[1];
 assert(payload, "Missing sample report");
-const report = JSON.parse(payload);
+const report = decodeReport(payload);
 assert(report.source === "sample" && Object.keys(report.coverage).length === 0);
 assert(
   report.detailed === expected.detailed &&
