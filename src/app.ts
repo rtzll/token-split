@@ -3,6 +3,7 @@ import { Command, Component, Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlFiles } from "effect/ui/html";
 import { Dismissal, FileDrop, type FileDropRejectReason } from "effect/ui/kit";
 import { Chart } from "./chart";
+import { at } from "./at";
 import { PageAudio, Playback } from "./audio";
 import { maxBytes, readCsv, Report } from "./report";
 
@@ -281,7 +282,7 @@ export const App = Html.component({
         disabled: s.report.source === "personal",
       },
       onEmit: {
-        Picked: ({ files }) => Msg.Choose({ file: files[0] }),
+        Picked: ({ files }) => Msg.Choose({ file: at(files, 0) }),
         Rejected: ({ reason }) => Msg.Rejected({ reason }),
       },
       view: (drop) =>

@@ -2,6 +2,7 @@ import { Result } from "effect";
 import { gen, property } from "@anomaly/tear/pbt";
 import { propTest } from "@anomaly/tear/pbt/bun";
 import { expect } from "bun:test";
+import { at } from "../src/at";
 import { readCsv } from "../src/report";
 import { summarize, type Row } from "../src/usage";
 import { layout, modelAt, WIDTH, HEIGHT, type Slot } from "../src/dots";
@@ -128,9 +129,10 @@ propTest(
     }
     for (const [i, group] of data.groups.entries()) {
       expect(group.count, "sum of monthly provider totals").toBe(
-        data.counts.reduce((sum, row) => sum + row[i], 0),
+        data.counts.reduce((sum, row) => sum + at(row, i), 0),
       );
-      if (i) expect(group.count, "providers sorted").toBeLessThanOrEqual(data.groups[i - 1].count);
+      if (i)
+        expect(group.count, "providers sorted").toBeLessThanOrEqual(at(data.groups, i - 1).count);
     }
   }),
 );
@@ -145,14 +147,14 @@ propTest(
     const { batches, unit } = layout(data);
     const dots = Array<number>(12).fill(0);
     for (const batch of batches) {
-      dots[batch.month] += batch.dots.length;
+      dots[batch.month] = at(dots, batch.month) + batch.dots.length;
       expect(
         batch.dots.every((d) => fits(d.from) && fits(d.to)),
         "visible endpoints",
       ).toBe(true);
-      const { x, y } = batch.dots[0].to;
+      const { x, y } = at(batch.dots, 0).to;
       expect(modelAt(batches, batch.provider, x, y)?.name, "hit test").toBe(batch.model.name);
-      expect(data.groups[batch.provider].models, "model in provider").toContain(batch.model);
+      expect(at(data.groups, batch.provider).models, "model in provider").toContain(batch.model);
     }
     expect(dots, "rounded once per month").toEqual(
       data.monthTotals.map((n) => Math.round(n / unit)),

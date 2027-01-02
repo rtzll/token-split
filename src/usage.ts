@@ -1,3 +1,5 @@
+import { at } from "./at";
+
 type Counts = readonly [fresh: number, cache: number, output: number];
 export type Row = readonly [month: string, model: string, main: Counts, inclusive: Counts];
 export type Metric = "all" | "uncached" | "output";
@@ -68,7 +70,7 @@ export function summarize(rows: readonly Row[], year: string, metric: Metric, su
     const value =
       metric === "all" ? input + cache + out : metric === "uncached" ? input + out : out;
     if (!value) continue;
-    const map = byMonth[Number(period.slice(5)) - 1];
+    const map = at(byMonth, Number(period.slice(5)) - 1);
     map.set(model, (map.get(model) ?? 0) + value);
     totals.set(model, (totals.get(model) ?? 0) + value);
   }

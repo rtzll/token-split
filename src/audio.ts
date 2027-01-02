@@ -3,6 +3,7 @@ import { Effect, Queue, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
 import { same, State } from "./model";
 import { degree, sounds } from "./sounds";
+import { at } from "./at";
 import type { Summary } from "./usage";
 
 // The sound button survives chart replacements. During startup keep only the
@@ -208,14 +209,14 @@ export function chartAudio(s: State, data: Summary) {
   const values = month
     ? data.monthTotals
     : pinned?.mode === "month"
-      ? data.counts[pinned.index]
+      ? at(data.counts, pinned.index)
       : data.groups.map((g) => g.count);
   const index = active?.index ?? 0;
   const pitch = degree((values[index] ?? 0) / Math.max(1, ...values));
   const pan = values.length > 1 ? 0.68 * (index / (values.length - 1) - 0.5) : 0;
   const model =
     hover?.mode === "provider" && s.pointed
-      ? data.groups[index].models.findIndex((m) => m.name === s.pointed)
+      ? at(data.groups, index).models.findIndex((m) => m.name === s.pointed)
       : -1;
   return ChartAudio({
     mode,

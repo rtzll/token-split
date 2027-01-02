@@ -2,6 +2,7 @@ import { Result } from "effect";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
+import { at } from "../src/at";
 import { App, ClearFeedback, CopyPrompt, Msg, ReadFile } from "../src/app";
 import { readCsv, type Report } from "../src/report";
 
@@ -38,7 +39,7 @@ const open = () => Story.start(App, { report: sample, prompt });
 const refocused = new WeakMap<ReturnType<typeof open>, boolean>();
 function observe(s: ReturnType<typeof open>) {
   return {
-    active: s.model.report.rows[0][1],
+    active: at(s.model.report.rows, 0)[1],
     open: s.model.open,
     error: s.model.error !== null,
     reads: s.pending.filter((p) => p.command.name === ReadFile.name).length,

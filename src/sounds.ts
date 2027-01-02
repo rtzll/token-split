@@ -2,6 +2,7 @@ import { defineCue, defineTheme, setTheme } from "@anaarsonist/ruido";
 import { air, knock, struck, tick, tone } from "@anaarsonist/ruido/layers";
 import { room } from "@anaarsonist/ruido/effects";
 import { wood } from "@anaarsonist/ruido/themes";
+import { at } from "./at";
 
 setTheme(
   defineTheme({
@@ -16,7 +17,7 @@ setTheme(
 const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 const hz = (step: number) => 293.665 * 2 ** (step / 12);
 export const degree = (fraction: number) =>
-  steps[Math.round(Math.max(0, Math.min(1, fraction)) * (steps.length - 1))];
+  at(steps, Math.round(Math.max(0, Math.min(1, fraction)) * (steps.length - 1)));
 
 // A round, bending attack under the pitched wooden note. Small glass partials
 // give the provider stack a different texture from the individual months.
@@ -57,9 +58,15 @@ function drop(
 function roll(up: boolean) {
   // The graph travels for 560 ms. Start with a little latch, gather speed
   // across the plot, then let the last bead bounce back on the downbeat.
-  const notes = up ? [0, 7, 9, 14, 16, 19, 24] : [19, 16, 14, 9, 7, 4, 0];
-  const times = [0.063, 0.153, 0.232, 0.301, 0.361, 0.412, 0.49];
-  const levels = [0.096, 0.078, 0.095, 0.068, 0.082, 0.056, up ? 0.064 : 0.1];
+  const notes = [
+    [up ? 0 : 19, 0.063, 0.096],
+    [up ? 7 : 16, 0.153, 0.078],
+    [up ? 9 : 14, 0.232, 0.095],
+    [up ? 14 : 9, 0.301, 0.068],
+    [up ? 16 : 7, 0.361, 0.082],
+    [up ? 19 : 4, 0.412, 0.056],
+    [up ? 24 : 0, 0.49, up ? 0.064 : 0.1],
+  ] as const;
   return defineCue({
     layers: [
       knock(up ? 280 : 235, { peak: 0.14, decay: 0.048 }),
@@ -70,12 +77,12 @@ function roll(up: boolean) {
         decay: 0.31,
         peak: 0.085,
       }),
-      notes.map((step, i) =>
+      notes.map(([step, time, level], i) =>
         drop(
           step,
-          times[i],
+          time,
           (up ? 1 : -1) * (i - 3) * 0.16,
-          levels[i],
+          level,
           i === 6 ? 0.34 : 0.21,
           i % 2 ? "wood" : "marimba",
         ),

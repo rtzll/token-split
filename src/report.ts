@@ -14,7 +14,11 @@ export type Report = typeof Report.Type;
 export const decodeReport = Schema.decodeUnknownSync(Schema.fromJsonString(Report));
 
 export const maxBytes = 2 * 1024 * 1024;
-const detail = ["input_excluding_cache_reads", "cache_reads", "output_including_reasoning"];
+const detail = [
+  "input_excluding_cache_reads",
+  "cache_reads",
+  "output_including_reasoning",
+] as const;
 const full = ["scope", "month", "model", "total_tokens", "without_cache_reads", ...detail];
 
 export class ReportError extends Schema.TaggedError<
@@ -67,12 +71,13 @@ const parse = Effect.fnUntraced(function* (text: string) {
       return yield* failLine("Column count differs from the header.");
     const month = get("month"),
       model = get("model");
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return yield* failLine("Use a month like 2026-03.");
+    if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+      return yield* failLine("Use a month like 2026-03.");
     if (!model || model.length > 120)
       return yield* failLine("Use a model name of 1–120 characters.");
     const count = (name: string) => {
       const field = get(name);
-      return /^\d+$/.test(field) && Number.isSafeInteger(Number(field))
+      return field !== undefined && /^\d+$/.test(field) && Number.isSafeInteger(Number(field))
         ? Effect.succeed(Number(field))
         : failLine("Use whole token counts without separators.");
     };
@@ -101,7 +106,7 @@ const parse = Effect.fnUntraced(function* (text: string) {
   }
   const rows: Row[] = [];
   for (const { month, model, main, with_delegated: inclusive } of pairs.values()) {
-    if (!inclusive || main?.some((n, i) => n > inclusive[i]))
+    if (!inclusive || (main && ([0, 1, 2] as const).some((i) => main[i] > inclusive[i])))
       return yield* fail("Every main row needs matching inclusive totals at least as large.");
     rows.push([month, model, detailed ? (main ?? [0, 0, 0]) : inclusive, inclusive]);
   }

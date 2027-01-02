@@ -1,3 +1,4 @@
+import { at } from "./at";
 import type { Model, Summary } from "./usage";
 
 export const WIDTH = 552;
@@ -28,7 +29,7 @@ export function apportion(row: number[], unit: number) {
   const order = row
     .map((n, i) => ({ i, fraction: n % unit }))
     .sort((a, b) => b.fraction - a.fraction);
-  for (const { i } of order.slice(0, spare)) counts[i]++;
+  for (const { i } of order.slice(0, spare)) counts[i] = at(counts, i) + 1;
   return counts;
 }
 
@@ -51,21 +52,22 @@ function stacks(sizes: number[]) {
     if (span / c < pitch) break;
   }
   return sizes.map((n, i) => {
-    const heights = Array<number>(columns).fill(Math.max(0, Math.floor(n / columns) - 2));
+    const base = Math.max(0, Math.floor(n / columns) - 2);
+    const heights = Array<number>(columns).fill(base);
     const weight = (j: number) =>
       Math.abs((j + 0.5) / columns - 0.5) + (n < columns ? 0 : 0.26 * Math.sin(j * 7 + i * 11));
     const order = heights.map((_, j) => j).sort((a, b) => weight(a) - weight(b));
-    let left = n - heights[0] * columns;
+    let left = n - base * columns;
     for (let level = 0; left > 0; level++) {
       for (const j of order.slice(0, Math.max(1, columns - level))) {
-        heights[j]++;
+        heights[j] = at(heights, j) + 1;
         if (!--left) break;
       }
     }
     const slots: Slot[] = [];
     for (let y = 0; y < Math.max(...heights); y++) {
-      for (let x = 0; x < columns; x++) {
-        if (heights[x] > y)
+      for (const [x, columnHeight] of heights.entries()) {
+        if (columnHeight > y)
           slots.push({
             x: band * (i + 0.5) + pitch * (x + 0.5 - columns / 2),
             y: height - pitch * (y + 0.5),
@@ -83,30 +85,36 @@ export function layout(data: Summary, peakDots = 180) {
   const unit = dotUnit(Math.max(...data.monthTotals), peakDots);
   const pixels = data.counts.map((row) => apportion(row, unit));
   const byMonth = stacks(pixels.map((row) => row.reduce((a, b) => a + b, 0)));
-  const byProvider = stacks(data.groups.map((_, m) => pixels.reduce((n, row) => n + row[m], 0)));
+  const byProvider = stacks(
+    data.groups.map((_, m) => pixels.reduce((n, row) => n + at(row, m), 0)),
+  );
   // Repartition the existing provider slots, bottom to top. A second rounding
   // against the global unit could add or lose dots when inspecting a column.
   const modelsBySlot = data.groups.map(({ count, models }, i) => {
-    const size = byProvider[i].length;
+    const size = at(byProvider, i).length;
     if (!size) return [];
     const amounts = apportion(
       models.map((m) => m.count),
       count / size,
     );
-    return models.flatMap((model, j) => Array<Model>(amounts[j]).fill(model));
+    return models.flatMap((model, j) => Array<Model>(at(amounts, j)).fill(model));
   });
-  const cursor = data.groups.map(() => 0);
+  const cursors = data.groups.map(() => ({ slot: 0 }));
   const batches: Batch[] = [];
   pixels.forEach((row, month) => {
+    const origins = at(byMonth, month);
     let offset = 0;
     row.forEach((n, provider) => {
       if (!n) return;
+      const cursor = at(cursors, provider);
+      const destinations = at(byProvider, provider);
+      const models = at(modelsBySlot, provider);
       let batch: Batch | undefined;
       for (let i = 0; i < n; i++) {
-        const from = byMonth[month][offset++];
-        const slot = cursor[provider]++;
-        const to = byProvider[provider][slot];
-        const model = modelsBySlot[provider][slot];
+        const from = at(origins, offset++);
+        const slot = cursor.slot++;
+        const to = at(destinations, slot);
+        const model = at(models, slot);
         if (batch?.model !== model) {
           batch = { month, provider, model, dots: [] };
           batches.push(batch);

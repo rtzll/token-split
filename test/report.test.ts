@@ -1,5 +1,6 @@
 import { Result } from "effect";
 import { expect, test } from "bun:test";
+import { at } from "../src/at";
 import { readCsv } from "../src/report";
 import { summarize } from "../src/usage";
 
@@ -20,10 +21,12 @@ test("the fictional demo has a late model surge and a different annual provider 
   }
   const data = summarize(rows, "2026", "all", true);
   expect(data.total).toBe(42_000_000_000);
-  expect(data.groups[0].name).toBe("OpenAI");
-  expect(data.annual[0].name).toBe("DeepSeek V4.1 Flash");
+  expect(at(data.groups, 0).name).toBe("OpenAI");
+  expect(at(data.annual, 0).name).toBe("DeepSeek V4.1 Flash");
   expect(
-    [10, 11].map((i) => Math.round((100 * data.monthly[i][0].count) / data.monthTotals[i])),
+    [10, 11].map((i) =>
+      Math.round((100 * at(at(data.monthly, i), 0).count) / at(data.monthTotals, i)),
+    ),
   ).toEqual([71, 73]);
 });
 

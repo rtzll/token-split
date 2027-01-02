@@ -1,6 +1,7 @@
 import { Component } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { WIDTH } from "./dots";
+import { at } from "./at";
 import {
   clear,
   end,
@@ -20,7 +21,7 @@ import { chartView, rankingRef, subagentsRef } from "./view";
 function filter(s: State, report: Report, filters: Filters): State {
   const prev = focus(s, true);
   const name =
-    prev.provider === null ? null : plot(report, s.filters).data.groups[prev.provider].name;
+    prev.provider === null ? null : at(plot(report, s.filters).data.groups, prev.provider).name;
   const { data } = plot(report, filters);
   const i = data.groups.findIndex((g) => g.name === name);
   const next = { ...s, ...clear, filters, opacity: [], time: end(s.mode) };
@@ -70,7 +71,7 @@ export const Chart = Html.component({
   message: Msg,
 }).make({
   init: ({ props }) => ({
-    filters: { year: years(props)[0], metric: "all", subagents: true },
+    filters: { year: at(years(props), 0), metric: "all", subagents: true },
     mode: "month",
     ...clear,
     expanded: false,

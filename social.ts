@@ -1,4 +1,5 @@
 import { Result } from "effect";
+import { at } from "./src/at";
 import { layout, WIDTH } from "./src/dots";
 import { readCsv } from "./src/report";
 import { months, summarize } from "./src/usage";
@@ -17,7 +18,7 @@ const scale = 442 / (bottom - top);
 const center = (i: number) => 64 + (i + 0.5) * 96;
 const circles = batches.flatMap(({ month, provider, dots }) => {
   const offset = center(month) - ((month + 0.5) * WIDTH * scale) / 12;
-  const color = data.groups[provider].color;
+  const color = at(data.groups, provider).color;
   return dots.map(({ from }) => {
     const x = offset + from.x * scale;
     const y = 532 - (bottom - from.y) * scale;

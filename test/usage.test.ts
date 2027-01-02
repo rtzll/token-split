@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { at } from "../src/at";
 import { apportion, DURATION, HEIGHT, layout, modelAt, progress, WIDTH } from "../src/dots";
 import { provider, summarize, type Row } from "../src/usage";
 
@@ -26,7 +27,7 @@ test("choose exactly one scope, keep smaller providers, and use unrounded model 
     ["DeepSeek", 6],
   ]);
   expect(data.counts[10]).toEqual([40, 16, 15, 15, 6]);
-  expect(data.monthly[10].map((x) => x.rank)).toEqual([1, 2, 2, null, 4, 5, 6]);
+  expect(at(data.monthly, 10).map((x) => x.rank)).toEqual([1, 2, 2, null, 4, 5, 6]);
   expect(summarize(rows, "2026", "all", false).total).toBe(96);
   expect(summarize(rows, "2025", "all", true).total).toBe(15);
   expect(summarize(rows, "2026", "output", true).total).toBe(29);
@@ -45,7 +46,7 @@ test("provider order follows filtered annual usage and keeps months aligned", ()
   const output = summarize(sample, "2026", "output", true);
   expect(output.groups.map((g) => g.name)).toEqual(["Gemini", "Anthropic", "OpenAI"]);
   expect(output.counts[1]).toEqual([30, 20, 0]);
-  expect(summarize(sample, "2026", "output", false).groups[0].name).toBe("Anthropic");
+  expect(at(summarize(sample, "2026", "output", false).groups, 0).name).toBe("Anthropic");
 });
 
 test("families are identified by model name", () => {
@@ -83,13 +84,13 @@ test("model bands split the existing column, including usage too small for a dot
     ["2026-03", "GPT-Codex", [0, 0, 0], [14, 0, 0]],
   ];
   const data = summarize(sample, "2026", "all", true);
-  const { models, color } = data.groups[0];
+  const { models, color } = at(data.groups, 0);
   expect(models.map((m) => [m.name, m.count])).toEqual([
     ["GPT-Sol", 1000],
     ["GPT-Codex", 527],
     ["GPT-Tiny", 1],
   ]);
-  expect(models[0].color).toBe(color);
+  expect(at(models, 0).color).toBe(color);
   expect(new Set(models.map((m) => m.color)).size).toBe(3);
   const { batches, unit } = layout(data);
   expect(unit).toBe(10);
@@ -101,10 +102,11 @@ test("model bands split the existing column, including usage too small for a dot
   expect(hits.slice(0, 100).every((m) => m === models[0])).toBe(true);
   expect(hits.slice(100).every((m) => m === models[1])).toBe(true);
   expect(modelAt(batches, 0, 0, 0)).toBeUndefined();
-  expect(modelAt(batches, 1, dots[0].to.x, dots[0].to.y)).toBeUndefined();
-  const output = summarize(sample, "2026", "output", true).groups[0];
+  const { x, y } = at(dots, 0).to;
+  expect(modelAt(batches, 1, x, y)).toBeUndefined();
+  const output = at(summarize(sample, "2026", "output", true).groups, 0);
   expect(output.models.map((m) => m.name)).toEqual(["GPT-Codex", "GPT-Sol"]);
-  expect(output.models[0].color).toBe(color);
+  expect(at(output.models, 0).color).toBe(color);
 });
 
 test("separating DeepSeek from Other preserves the monthly scale", () => {
@@ -147,8 +149,8 @@ test("each month contributes the same dots to both layouts and the wave reaches 
       destinations = new Set();
     const counts = Array<number>(12).fill(0);
     for (const batch of batches) {
-      expect(data.counts[batch.month][batch.provider]).toBeGreaterThan(0);
-      counts[batch.month] += batch.dots.length;
+      expect(at(data.counts, batch.month)[batch.provider]).toBeGreaterThan(0);
+      counts[batch.month] = at(counts, batch.month) + batch.dots.length;
       for (const { from, to, delay } of batch.dots) {
         expect(progress(0, delay)).toBe(0);
         expect(progress(DURATION, delay)).toBe(1);

@@ -3,6 +3,7 @@ import { Component, Mount } from "effect/ui";
 import { Canvas, Html, HtmlMount } from "effect/ui/html";
 import { Dismissal } from "effect/ui/kit";
 import { chartAudio } from "./audio";
+import { at } from "./at";
 import { Msg, focus, targets, years, type Plot, type State } from "./model";
 import { DURATION, HEIGHT, WIDTH, modelAt, progress } from "./dots";
 import { months, palette, provider, type Group, type Metric, type Summary } from "./usage";
@@ -32,10 +33,10 @@ const dot = (h: H, color: string) =>
   h.i.class("dot").style({ "--color": color }).attr("aria-hidden", "true");
 function selected(s: State, data: Summary, fixed = false) {
   const f = focus(s, fixed);
-  const total = f.month === null ? data.total : data.monthTotals[f.month];
-  const split = f.month === null ? data.groups.map((g) => g.count) : data.counts[f.month];
-  const count = f.provider === null ? total : split[f.provider];
-  const group = f.provider === null ? null : data.groups[f.provider];
+  const total = f.month === null ? data.total : at(data.monthTotals, f.month);
+  const split = f.month === null ? data.groups.map((g) => g.count) : at(data.counts, f.month);
+  const count = f.provider === null ? total : at(split, f.provider);
+  const group = f.provider === null ? null : at(data.groups, f.provider);
   return { ...f, group, total, split, count };
 }
 
@@ -90,7 +91,7 @@ export function shapes(s: State, p: Plot): Canvas.Shape[] {
     bottom = 0;
   const shapes: Canvas.Shape[] = scene.batches.map((batch, i) => {
     const split = s.time === DURATION && f.provider === batch.provider;
-    const fill = split ? batch.model.color : data.groups[batch.provider].color;
+    const fill = split ? batch.model.color : at(data.groups, batch.provider).color;
     return Canvas.Group({
       opacity: opacity[i] ?? 1,
       shapes: batch.dots.map(({ from, to, delay }) => {
@@ -113,7 +114,7 @@ export function shapes(s: State, p: Plot): Canvas.Shape[] {
     const x = left - 5.75;
     shapes.push(
       Canvas.Path({
-        stroke: data.groups[f.provider].color,
+        stroke: at(data.groups, f.provider).color,
         lineWidth: 2.5,
         lineCap: "round",
         commands: [
@@ -134,8 +135,8 @@ function graph(h: H, s: State, p: Plot) {
   const button = (mode: State["mode"], index: number, legend = false) => {
     const selection = { mode, index };
     const byMonth = mode === "month";
-    const name = byMonth ? months[index] : data.groups[index].name;
-    const count = byMonth ? data.monthTotals[index] : f.split[index];
+    const name = byMonth ? at(months, index) : at(data.groups, index).name;
+    const count = at(byMonth ? data.monthTotals : f.split, index);
     const total = byMonth ? data.total : f.total;
     const scope = !byMonth && f.month !== null ? months[f.month] : s.filters.year;
     const current = f[mode] === index;
@@ -199,17 +200,18 @@ function graph(h: H, s: State, p: Plot) {
       .id("legend")
       .attrs({ role: "group", "aria-label": "Providers" })
       .children(
-        data.groups.map((g, i) =>
-          button("provider", i, true)
+        data.groups.map((g, i) => {
+          const count = at(f.split, i);
+          return button("provider", i, true)
             .attr(
               "title",
               (f.month === null ? s.filters.year : months[f.month]) +
                 " · " +
-                format(f.split[i]) +
+                format(count) +
                 " tokens",
             )
-            .children(h.span(dot(h, g.color), g.name), h.small(percent(f.split[i], f.total))),
-        ),
+            .children(h.span(dot(h, g.color), g.name), h.small(percent(count, f.total)));
+        }),
       ),
     key,
   );
@@ -237,7 +239,7 @@ const RevealRankings = Mount.make(
 
 function rankings(h: H, s: State, report: Report, data: Summary) {
   const { month, group, count } = selected(s, data, true);
-  const list = month === null ? data.annual : data.monthly[month];
+  const list = month === null ? data.annual : at(data.monthly, month);
   const models = s.mode === "provider" ? group?.models : undefined;
   const items = models ?? (group ? list.filter((x) => provider(x.name) === group.name) : list);
   const period = (month === null ? "" : months[month] + " ") + s.filters.year;
@@ -278,18 +280,19 @@ function rankings(h: H, s: State, report: Report, data: Summary) {
               h.span("Share"),
             ),
         items.map((item, i) => {
-          const color = models?.[i].color ?? palette[provider(item.name)];
+          const color = models ? at(models, i).color : palette[provider(item.name)];
           return h.div
             .key(item.name)
             .class("ranking-row")
             .children(
               h.span(item.rank?.toString() ?? "—"),
               h.span.class("name").children(dot(h, color), item.name),
-              h.span
-                .class("track")
-                .children(
-                  h.b.style({ "--color": color, width: (100 * item.count) / items[0].count + "%" }),
-                ),
+              h.span.class("track").children(
+                h.b.style({
+                  "--color": color,
+                  width: (100 * item.count) / at(items, 0).count + "%",
+                }),
+              ),
               h.span(format(item.count)),
               h.span(percent(item.count, count)),
             );
